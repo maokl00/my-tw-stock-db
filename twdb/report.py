@@ -24,6 +24,10 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertic
 th{font-size:13px;color:var(--muted);font-weight:600}td.n{text-align:right}
 .wrap{overflow-x:auto}a{color:inherit}.chart{width:100%;height:520px}.chart.s{height:320px}
 .pass{color:var(--down)}.fail{color:var(--up)}
+.plan{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:16px;background:var(--panel)}
+.badge{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;font-size:17px;color:#fff}
+.badge.ok{background:var(--down)}.badge.warn{background:var(--warn)}.badge.bad{background:var(--up)}
+.plan table td:first-child{white-space:nowrap;color:var(--muted);width:9em}.plan table td{border-bottom:1px dashed var(--line)}
 """
 
 PLOTLY = '<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>'
@@ -36,10 +40,62 @@ def _e(s):
     return html.escape(str(s))
 
 
+SEARCH_CSS = """
+.search{position:relative;margin:14px 0 4px;max-width:520px}
+.search input{width:100%;font:inherit;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+.search ul{position:absolute;z-index:5;left:0;right:0;margin:4px 0 0;padding:4px 0;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12);max-height:360px;overflow:auto}
+.search li a{display:block;padding:8px 14px;text-decoration:none}
+.search li a:hover,.search li a.on{background:var(--panel)}
+.search li .m{color:var(--muted);font-size:13px;margin-left:6px}
+"""
+
+
+def search_html(prefix=''):
+    """搜尋框：讀 stocks-list.json，輸入代號或名稱，點選就進入個股分析。prefix：相對路徑（個股頁用 '../'）。"""
+    return f"""<div class="search" role="search">
+<input id="q" type="search" placeholder="輸入股票代號或名稱，例如 2330、力成" autocomplete="off" aria-label="搜尋股票">
+<ul id="qr" hidden></ul></div>
+<script>
+(function(){{
+  const P = '{prefix}', box = document.getElementById('q'), ul = document.getElementById('qr');
+  let list = [], sel = 0, hits = [];
+  fetch(P + 'stocks-list.json').then(r => r.json()).then(d => {{ list = d; }}).catch(() => {{}});
+  const go = (h) => {{ location.href = P + 'stocks/' + h[0] + '.html'; }};
+  function draw() {{
+    const q = box.value.trim().toLowerCase();
+    if (!q) {{ ul.hidden = true; return; }}
+    hits = list.filter(s => s[0].startsWith(q) || s[1].toLowerCase().includes(q))
+               .sort((a, b) => (b[0].startsWith(q) - a[0].startsWith(q)) || (b[1].toLowerCase().startsWith(q) - a[1].toLowerCase().startsWith(q)) || a[0].localeCompare(b[0])).slice(0, 12);
+    ul.replaceChildren(...(hits.length ? hits.map((h, i) => {{
+      const li = document.createElement('li'), a = document.createElement('a');
+      a.href = P + 'stocks/' + h[0] + '.html'; if (i === sel) a.className = 'on';
+      a.textContent = h[1] + '（' + h[0] + '）';
+      const m = document.createElement('span'); m.className = 'm'; m.textContent = h[2]; a.appendChild(m);
+      li.appendChild(a); return li; }}) : [Object.assign(document.createElement('li'), {{textContent: '　找不到（只有資料滿 70 個交易日的股票才有分析頁）'}})]));
+    ul.hidden = false;
+  }}
+  box.addEventListener('input', () => {{ sel = 0; draw(); }});
+  box.addEventListener('keydown', (e) => {{
+    if (e.key === 'ArrowDown') {{ sel = Math.min(sel + 1, hits.length - 1); draw(); e.preventDefault(); }}
+    else if (e.key === 'ArrowUp') {{ sel = Math.max(sel - 1, 0); draw(); e.preventDefault(); }}
+    else if (e.key === 'Enter' && hits[sel]) go(hits[sel]);
+    else if (e.key === 'Escape') ul.hidden = true;
+  }});
+  document.addEventListener('click', (e) => {{ if (!e.target.closest('.search')) ul.hidden = true; }});
+}})();
+</script>"""
+
+
+def search_list(items):
+    """items：[(code, name, 白話建議)]，寫成搜尋用的清單。"""
+    DOCS.mkdir(exist_ok=True)
+    (DOCS / 'stocks-list.json').write_text(json.dumps(sorted(items), ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+
+
 def _page(title, body, head=''):
     return (f'<!DOCTYPE html><html lang="zh-Hant-TW"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{_e(title)}</title>'
-            f'<style>{CSS}</style>{head}</head><body><main>{body}'
+            f'<style>{CSS}{SEARCH_CSS}</style>{head}</head><body><main>{body}'
             f'<p class="muted" style="margin-top:40px">{_e(DISCLAIMER)}</p></main></body></html>')
 
 
@@ -50,7 +106,22 @@ def _signed(v, suffix=''):
     return f'<span class="{cls}">{"+" if v > 0 else ""}{v:g}{suffix}</span>'
 
 
-def stock_page(code, name, df, a, chip):
+def plan_html(p):
+    rr = (f'<tr><td>賺賠比</td><td>{p["rr"]:g}（賺的空間是賠的 {p["rr"]:g} 倍；低於 1.5 倍不划算）</td></tr>'
+          if p.get('rr') is not None else '')
+    watch = ''.join(f'<li>{_e(w)}</li>' for w in p['watch'])
+    return (f'<div class="plan"><div><span class="badge {p["color"]}">{_e(p["stance"])}</span></div>'
+            f'<p style="margin:10px 0 6px">{_e(p["why"])}</p><table>'
+            f'<tr><td>買進區間</td><td>{_e(p["buy"])}</td></tr>'
+            f'<tr><td>資金比例</td><td>{_e(p["position"])}</td></tr>'
+            f'<tr><td>停損（賣出離場）</td><td>{_e(p["stop"])}</td></tr>'
+            f'<tr><td>目標價（獲利了結）</td><td>{_e(p["targets"])}</td></tr>{rr}'
+            f'<tr><td>已經持有的人</td><td>{_e(p["hold"])}</td></tr></table>'
+            + (f'<p style="margin:10px 0 0"><b>接下來觀察</b></p><ul style="margin:4px 0">{watch}</ul>' if watch else '')
+            + '<p class="muted" style="margin:6px 0 0">以上依型態學規則自動推算，不是預測，也不構成投資建議。</p></div>')
+
+
+def stock_page(code, name, df, a, chip, plan=None, write_json=True):
     """df：加上指標的日 K；a：patterns.analyze 結果；chip：近 20 日法人 DataFrame。"""
     d = df.tail(260)
     series = {k: [None if v != v else round(float(v), 2) for v in d[k]] for k in
@@ -90,8 +161,11 @@ def stock_page(code, name, df, a, chip):
     data_js = json.dumps({'s': series, 'lv': lv, 'n': n}, ensure_ascii=False)
     body = f"""
 <p class="muted"><a href="../index.html">← 回總覽</a></p>
+{search_html('../')}
 <h1>{_e(name)}（{_e(code)}）</h1>
 <p class="muted">資料截至 {a['date']} · 技術面型態學分析</p>
+{plan_html(plan) if plan else ''}
+<h2>技術面判讀</h2>
 <div class="verdict"><b>{_e(a['verdict'])}</b>：{_e(a['trend_text'])}
 <ul>{''.join(f'<li>{_e(x)}</li>' for x in a['advice'])}</ul></div>
 <div class="cards">{cards_html}</div>
@@ -136,7 +210,8 @@ Plotly.newPlot('ind', [
     out = DOCS / 'stocks' / f'{code}.html'
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(_page(f'{name}（{code}）技術分析', body, PLOTLY), encoding='utf-8')
-    (DOCS / 'stocks' / f'{code}.json').write_text(json.dumps(a, ensure_ascii=False, indent=1, default=str), encoding='utf-8')
+    if write_json:
+        (DOCS / 'stocks' / f'{code}.json').write_text(json.dumps(a, ensure_ascii=False, indent=1, default=str), encoding='utf-8')
 
 
 def index_page(rows, screen, data_date, market):
@@ -144,7 +219,7 @@ def index_page(rows, screen, data_date, market):
     trs = ''.join(
         f'<tr><td><a href="stocks/{_e(r["code"])}.html">{_e(r["name"])}（{_e(r["code"])}）</a></td>'
         f'<td class="n">{r["close"]:g}</td><td class="n">{_signed(r["change_pct"], "%")}</td>'
-        f'<td>{_e(r["verdict"])}</td><td>{_e(r["alignment"])}</td><td class="n">{r.get("rs") if r.get("rs") is not None else "—"}</td>'
+        f'<td><b>{_e(r.get("stance", ""))}</b><div class="muted">{_e(r["verdict"])}</div></td><td>{_e(r["alignment"])}</td><td class="n">{r.get("rs") if r.get("rs") is not None else "—"}</td>'
         f'<td class="n">{r["score"]}/{r["total"]}</td></tr>'
         for r in rows) or '<tr><td colspan="7">自選股還沒有資料。</td></tr>'
     def scr(title, items, note):
@@ -162,9 +237,10 @@ def index_page(rows, screen, data_date, market):
         mk = (f'<div class="verdict">加權指數 <b>{market["close"]:,.0f}</b>（{_signed(market["change_pct"], "%")}），'
               f'月線 {market["ma20"]:,.0f}、季線 {market["ma60"]:,.0f}。{_e(market["text"])}</div>')
     body = f"""<h1>我的台股分析資料庫</h1>
+{search_html('')}
 <p class="muted">資料截至 {data_date} · 更新時間 {dt.datetime.now(dt.timezone(dt.timedelta(hours=8))):%Y-%m-%d %H:%M}（台北）</p>
 {mk}
-<h2>自選股</h2><div class="wrap"><table><tr><th>股票（點名稱看分析）</th><th>收盤</th><th>漲跌</th><th>判讀</th><th>均線排列</th><th>RS</th><th>檢查表</th></tr>{trs}</table></div>
+<h2>自選股</h2><div class="wrap"><table><tr><th>股票（點名稱看分析）</th><th>收盤</th><th>漲跌</th><th>白話建議／判讀</th><th>均線排列</th><th>RS</th><th>檢查表</th></tr>{trs}</table></div>
 <p class="muted">要加股票：編輯 repo 裡的 watchlist.txt。　<a href="backtest.html">→ 看回測報告：這些條件過去的實際效果</a></p>
 <h2>全市場篩選</h2>
 {scr('強勢股：四線多排＋RS≥80＋ADX≥25＋週線多頭', screen.get('strong', []), '多個角度同時確認的多頭股，依 RS 排序。RS＝近 3～6 個月漲幅贏過多少比例的股票（1～99）。')}

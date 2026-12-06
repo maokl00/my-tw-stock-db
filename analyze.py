@@ -1,13 +1,16 @@
 """讀資料庫 → 算指標 → 型態判讀 → 產生 docs/ 網頁報告。
 
 用法：
-    python analyze.py            # 自選股（watchlist.txt）＋全市場篩選
-    python analyze.py 6239 2330  # 只分析指定股票
+    python analyze.py              # 自選股＋全市場篩選，並幫「所有股票」做分析頁（搜尋框用）
+    python analyze.py --quick      # 只做自選股與篩選名單的分析頁（比較快）
+    python analyze.py 6239 2330    # 指定自選股（取代 watchlist.txt）
 """
 
+import argparse
 import datetime as dt
 import pathlib
 import re
+import shutil
 import sys
 
 import pandas as pd
@@ -16,8 +19,9 @@ from twdb import store
 from twdb.adjust import adjust_prices
 from twdb.features import build_panel
 from twdb.patterns import analyze
+from twdb.plan import make_plan
 from twdb import backtest
-from twdb.report import backtest_page, index_page, stock_page
+from twdb.report import backtest_page, index_page, search_list, stock_page
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MIN_DAYS = 70  # 至少要有 70 個交易日才算得出季線
@@ -60,11 +64,16 @@ def market_summary():
         text = '大盤在季線下：老師的原則是部位降到 4 成以下，只做短線。'
     else:
         text = '大盤整理：部位中等，選強勢股。'
-    return {'close': close, 'change_pct': round((close / prev - 1) * 100, 2), 'ma20': ma20, 'ma60': ma60, 'text': text}
+    return {'weak': bool(close < ma60), 'close': close, 'change_pct': round((close / prev - 1) * 100, 2), 'ma20': ma20, 'ma60': ma60, 'text': text}
 
 
 def main():
-    codes = sys.argv[1:] or read_watchlist()
+    ap = argparse.ArgumentParser()
+    ap.add_argument('codes', nargs='*')
+    ap.add_argument('--quick', action='store_true')
+    args = ap.parse_args()
+    codes = args.codes or read_watchlist()
+    shutil.rmtree(ROOT / 'docs' / 'stocks', ignore_errors=True)  # 每次重做，避免留下過期頁面
     since = (dt.date.today() - dt.timedelta(days=550)).isoformat()
     prices = store.load('prices', since=since)
     if prices.empty:
@@ -81,16 +90,27 @@ def main():
     general = prices[prices['code'].str.match(r'^[1-9]\d{3}$') | prices['code'].isin(codes)]
     panel = build_panel(general, min_days=MIN_DAYS)
 
+    market = market_summary()
+    weak = bool(market and market['weak'])
+
+    made = {}
+
+    def page(code, name, df, write_json=False):
+        a = analyze(df)
+        p = make_plan(a, weak)
+        stock_page(code, name, df, a, chip_all[chip_all['code'] == code], p, write_json=write_json)
+        made[code] = (code, name, p['stance'])
+        return a, p
+
     rows = []
     for code in codes:
         df = panel.get(code)
         if df is None:
             print(f'{code}：資料不足 {MIN_DAYS} 天，先跳過（多補一些歷史資料）')
             continue
-        a = analyze(df)
         name = names.get(code, code)
-        stock_page(code, name, df, a, chip_all[chip_all['code'] == code])
-        rows.append({'code': code, 'name': name, 'close': a['close'], 'change_pct': a['change_pct'],
+        a, p = page(code, name, df, write_json=True)
+        rows.append({'stance': p['stance'], 'code': code, 'name': name, 'close': a['close'], 'change_pct': a['change_pct'],
                      'verdict': a['verdict'], 'alignment': a['alignment'], 'rs': a['rs_rating'],
                      'score': a['score'], 'total': len(a['checks'])})
         print(f'{name}（{code}）：{a["verdict"]}，檢查表 {a["score"]}/{len(a["checks"])}')
@@ -123,34 +143,27 @@ def main():
     strong.sort(key=lambda x: -(x['rs'] or 0))
     chip_picks.sort(key=lambda x: (-x['trust_streak'], -x['avg_lots']))
 
-    # 篩選出來的股票也各做一頁分析（每類最多 50 檔，和總覽表格一致）
-    made = set(r['code'] for r in rows)
-    for item in strong[:50] + bull[:50] + chip_picks[:50]:
-        code = item['code']
-        if code in made:
-            continue
-        df = panel[code]
-        stock_page(code, item['name'], df, analyze(df), chip_all[chip_all['code'] == code])
-        made.add(code)
-    # 刪掉今天已經不在自選股或篩選名單裡的舊頁面，避免看到過期分析
-    stock_dir = ROOT / 'docs' / 'stocks'
-    for f in stock_dir.glob('*.*'):
-        if f.stem not in made:
-            f.unlink()
-
     print('回測中…', flush=True)
     bt = backtest.run(panel, store.load('index', codes=['TAIEX']))
     backtest_page(bt, names)
-    # 回測最近交易的股票如果沒有分析頁，連結會失效；補做頁面
-    if bt:
-        for t in bt['strategies'][-1]['recent']:
-            if t['code'] not in made and t['code'] in panel:
-                stock_page(t['code'], names.get(t['code'], t['code']), panel[t['code']], analyze(panel[t['code']]),
-                           chip_all[chip_all['code'] == t['code']])
-                made.add(t['code'])
 
-    index_page(rows, {'strong': strong, 'bull': bull, 'chip': chip_picks}, data_date, market_summary())
-    print(f'報告已寫到 docs/（資料截至 {data_date}；強勢 {len(strong)} 檔、多排 {len(bull)} 檔、法人雙買 {len(chip_picks)} 檔）')
+    # 分析頁：篩選名單、回測最近交易的股票，以及（非 --quick 時）其他所有股票
+    need = [x['code'] for x in strong[:50] + bull[:50] + chip_picks[:50]]
+    if bt:
+        need += [t['code'] for t in bt['strategies'][-1]['recent']]
+    if not args.quick:
+        need += sorted(panel)
+        print(f'產生全部 {len(panel)} 檔股票的分析頁…', flush=True)
+    for code in need:
+        if code not in made and code in panel:
+            try:
+                page(code, names.get(code, code), panel[code])
+            except Exception as e:  # noqa: BLE001  單一股票資料異常不影響其他
+                print(f'  ! {code} 分析頁失敗：{e}')
+    search_list(list(made.values()))
+
+    index_page(rows, {'strong': strong, 'bull': bull, 'chip': chip_picks}, data_date, market)
+    print(f'報告已寫到 docs/（{len(made)} 檔分析頁；資料截至 {data_date}；強勢 {len(strong)} 檔、多排 {len(bull)} 檔、法人雙買 {len(chip_picks)} 檔）')
 
 
 if __name__ == '__main__':
