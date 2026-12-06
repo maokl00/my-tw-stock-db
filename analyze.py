@@ -21,7 +21,9 @@ from twdb.features import build_panel
 from twdb.patterns import analyze
 from twdb.plan import make_plan
 from twdb import backtest
-from twdb.report import backtest_page, index_page, search_list, stock_page
+from twdb.industry import industry_label, industry_strength, us_context
+from twdb.peers import load_map
+from twdb.report import backtest_page, index_page, industry_page, search_list, stock_page
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MIN_DAYS = 70  # 至少要有 70 個交易日才算得出季線
@@ -74,6 +76,7 @@ def main():
     args = ap.parse_args()
     codes = args.codes or read_watchlist()
     shutil.rmtree(ROOT / 'docs' / 'stocks', ignore_errors=True)  # 每次重做，避免留下過期頁面
+    (ROOT / 'docs').mkdir(exist_ok=True)
     since = (dt.date.today() - dt.timedelta(days=550)).isoformat()
     prices = store.load('prices', since=since)
     if prices.empty:
@@ -93,12 +96,54 @@ def main():
     market = market_summary()
     weak = bool(market and market['weak'])
 
+    # 產業強弱
+    industries = store.load_industries()
+    ind_map = dict(zip(industries['code'], industries['industry'])) if not industries.empty else {}
+    ind_tbl, ind_stocks = industry_strength(panel, industries, chip_all, data_date)
+    industry_page(ind_tbl, ind_stocks, names, data_date)
+    ind_info = {r.industry: r for r in ind_tbl.itertuples()} if not ind_tbl.empty else {}
+    peer_map = load_map()
+
+    def context(code, df):
+        ctx = {}
+        ind = ind_map.get(code)
+        r = ind_info.get(ind)
+        if r is not None:
+            mem = ind_stocks[ind_stocks['industry'] == ind].sort_values('rs', ascending=False, na_position='last')
+            codes_sorted = list(mem['code'])
+            ctx['industry'] = {'name': ind, 'rank': int(r.rank), 'total': len(ind_tbl), 'label': industry_label(r.score),
+                               'above20': r.above20, 'r20': r.r20, 'chip5': r.chip5, 'n': int(r.n),
+                               'my_rank': codes_sorted.index(code) + 1 if code in codes_sorted else None,
+                               'top': [{'code': m.code, 'name': names.get(m.code, m.code), 'rs': m.rs}
+                                       for m in mem.head(5).itertuples() if m.code != code and not pd.isna(m.rs)][:4]}
+        ctx['us'] = us_context(code, ind, df, peer_map)
+        return ctx
+
+    def context_line(ctx):
+        parts = []
+        i = ctx.get('industry')
+        if i:
+            parts.append(f'{i["name"]}產業強弱排第 {i["rank"]}/{i["total"]}（{i["label"]}）')
+        u = ctx.get('us')
+        if u and u.get('tone'):
+            parts.append(f'美股同業{u["tone"]}')
+        if not parts:
+            return ''
+        warn = ''
+        if (i and i['label'] == '弱勢') or (u and u.get('tone') == '偏空'):
+            warn = '，順風不足，進場要更保守'
+        elif (i and i['label'] == '強勢') and (u and u.get('tone') == '偏多'):
+            warn = '，產業和美股都順風'
+        return '、'.join(parts) + warn + '。'
+
     made = {}
 
     def page(code, name, df, write_json=False):
         a = analyze(df)
         p = make_plan(a, weak)
-        stock_page(code, name, df, a, chip_all[chip_all['code'] == code], p, write_json=write_json)
+        ctx = context(code, df)
+        p['context'] = context_line(ctx)
+        stock_page(code, name, df, a, chip_all[chip_all['code'] == code], p, write_json=write_json, ctx=ctx)
         made[code] = (code, name, p['stance'])
         return a, p
 

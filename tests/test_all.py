@@ -173,3 +173,29 @@ def test_corporate_actions_and_adjust(fake_net):
     adj = adjust_prices(prices, pd.DataFrame(a))
     assert adj['close'].tolist() == pytest.approx([1195.0, 1198, 1205])  # 只有除息日前被調整
     assert adj['raw_close'].iat[0] == 1200
+
+
+def test_industry_and_us(tmp_path, monkeypatch):
+    from twdb import features, industry
+    monkeypatch.setattr(store, 'DATA', tmp_path)
+    frames = []
+    for i in range(12):
+        f = fake_prices(seed=i)
+        f['code'] = str(2301 + i)
+        frames.append(f)
+    panel = features.build_panel(pd.concat(frames, ignore_index=True))
+    inds = pd.DataFrame({'code': [str(2301 + i) for i in range(12)], 'name': 'x', 'market': 'TWSE',
+                         'industry': ['半導體'] * 6 + ['航運'] * 6})
+    chip = pd.DataFrame(columns=['date', 'code', 'foreign', 'trust', 'dealer', 'total'])
+    last = panel['2301']['date'].iat[-1]
+    tbl, stocks = industry.industry_strength(panel, inds, chip, last)
+    assert set(tbl['industry']) == {'半導體', '航運'} and list(tbl['rank']) == [1, 2]
+    # 美股：讓台股隔天漲跌 = 美股前一天漲跌，連動係數應接近 1
+    tw = panel['2301']
+    r = tw['close'].pct_change().shift(-1).fillna(0)
+    us_close = 100 * (1 + r).cumprod()
+    store.save_us('TEST', [{'date': d, 'open': c, 'high': c, 'low': c, 'close': c, 'volume': 0}
+                           for d, c in zip(tw['date'], us_close)])
+    industry._us.cache_clear(); industry.us_stats.cache_clear()
+    assert industry.us_corr(tw, 'TEST') > 0.95
+    assert industry.us_stats('TEST')['trend'] in ('多頭', '空頭', '整理')

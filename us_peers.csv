@@ -1,0 +1,39 @@
+key,us_symbols,note
+# 對照表：key 可以是「產業名稱」或「股票代號」；股票代號的設定優先於產業。美股代號用空白隔開。
+# 可自行修改。常用指數：^SOX 費城半導體、^IXIC 那斯達克、^GSPC 標普500
+半導體,^SOX NVDA AMD AVGO MU,費半與主要晶片股
+電腦及週邊設備,DELL SMCI HPE NVDA,AI 伺服器與 PC
+光電,AAPL LITE COHR,消費電子與光通訊
+通信網路,CSCO ANET LITE,網通設備
+電子零組件,APH TEL NVDA,連接器與零組件
+電子通路,AVT ARW,電子通路商
+其他電子,^SOX AAPL,
+資訊服務,MSFT ORCL,
+數位雲端,MSFT AMZN GOOGL,
+航運,ZIM MATX,貨櫃航運
+生技醫療,XLV,醫療類股 ETF
+金融保險,XLF,金融類股 ETF
+鋼鐵,NUE STLD,
+化學,DOW LYB,
+塑膠,DOW LYB,
+汽車,TSLA GM,
+電機機械,CAT ETN,
+電器電纜,ETN VRT,電力設備
+綠能環保,FSLR ENPH,
+2330,TSM NVDA ASML ^SOX,台積電：ADR、最大客戶、設備
+6239,AMKR MU ^SOX,力成：封測同業、記憶體
+3711,AMKR ASX ^SOX,日月光投控：封測
+2344,MU WDC ^SOX,華邦電：記憶體
+2337,MU WDC ^SOX,旺宏：記憶體
+2408,MU WDC ^SOX,南亞科：記憶體
+3260,MU WDC SNDK,威剛：記憶體模組
+2454,QCOM ARM ^SOX,聯發科：手機晶片
+2317,AAPL NVDA DELL,鴻海：蘋果與 AI 伺服器
+2382,SMCI DELL NVDA,廣達：AI 伺服器
+3231,SMCI DELL NVDA,緯創：AI 伺服器
+6669,SMCI DELL NVDA,緯穎：AI 伺服器
+2308,VRT ETN NVDA,台達電：電源與散熱
+3037,NVDA AMD ^SOX,欣興：ABF 載板
+3714,AAPL WOLF,富采：LED
+1717,DOW LYB,長興：化工
+0050,^SOX ^IXIC ^GSPC,元大台灣50：大盤

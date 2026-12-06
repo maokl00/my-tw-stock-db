@@ -2,6 +2,8 @@
 
 import datetime as dt
 import html
+
+import pandas as pd
 import json
 import pathlib
 
@@ -117,12 +119,49 @@ def plan_html(p):
             f'<tr><td>資金比例</td><td>{_e(p["position"])}</td></tr>'
             f'<tr><td>停損（賣出離場）</td><td>{_e(p["stop"])}</td></tr>'
             f'<tr><td>目標價（獲利了結）</td><td>{_e(p["targets"])}</td></tr>{rr}'
-            f'<tr><td>已經持有的人</td><td>{_e(p["hold"])}</td></tr></table>'
+            f'<tr><td>已經持有的人</td><td>{_e(p["hold"])}</td></tr>'
+            + (f'<tr><td>產業與美股</td><td>{_e(p["context"])}</td></tr>' if p.get('context') else '')
+            + '</table>'
             + (f'<p style="margin:10px 0 0"><b>接下來觀察</b></p><ul style="margin:4px 0">{watch}</ul>' if watch else '')
             + '<p class="muted" style="margin:6px 0 0">以上依型態學規則自動推算，不是預測，也不構成投資建議。</p></div>')
 
 
-def stock_page(code, name, df, a, chip, plan=None, write_json=True):
+def _corr_txt(c):
+    return f'（{c:.2f}）' if c is not None else ''
+
+
+def context_html(ctx):
+    """所屬產業與美股同業區塊。"""
+    if not ctx:
+        return ''
+    out = ''
+    ind = ctx.get('industry')
+    if ind:
+        peers = ''.join(f'<a href="{_e(x["code"])}.html">{_e(x["name"])}</a>（RS {x["rs"]:.0f}）　' for x in ind.get('top', []))
+        out += (f'<h2>所屬產業：{_e(ind["name"])}</h2>'
+                f'<p>產業強弱排名 <b>{ind["rank"]} / {ind["total"]}</b>（{_e(ind["label"])}）：'
+                f'產業內 {ind["above20"] * 100:.0f}% 的股票站上月線，20 日中位數漲跌 {_signed(round(ind["r20"] * 100, 1), "%")}，'
+                f'近 5 日法人合計 {_signed(round(ind["chip5"]))} 張。'
+                f'{"這檔的 RS 在產業裡排第 " + str(ind["my_rank"]) + " / " + str(ind["n"]) + "。" if ind.get("my_rank") else ""}</p>'
+                + (f'<p class="muted">產業內最強：{peers}</p>' if peers else '')
+                + '<p class="muted"><a href="../industry.html">→ 看全部產業強弱排行</a></p>')
+    us = ctx.get('us')
+    if us:
+        rows = ''.join(
+            f'<tr><td>{_e(i["name"])}（{_e(i["symbol"])}）</td><td class="n">{i["close"]:,.2f}</td>'
+            f'<td class="n">{_signed(round(i["r1"] * 100, 2), "%")}</td><td class="n">{_signed(round(i["r20"] * 100, 1), "%")}</td>'
+            f'<td class="{"up" if i["trend"] == "多頭" else "down" if i["trend"] == "空頭" else ""}">{_e(i["trend"])}</td>'
+            f'<td>{_e(i["corr_label"])}{_corr_txt(i["corr"])}</td></tr>'
+            for i in us['items'])
+        out += (f'<h2>美股同業</h2><p>{_e(us["summary"])}</p>'
+                + (f'<div class="wrap"><table><tr><th>美股</th><th>收盤（美元）</th><th>前一交易日</th><th>20 日</th><th>趨勢</th>'
+                   f'<th>跟這檔的連動</th></tr>{rows}</table></div>' if rows else '')
+                + '<p class="muted">連動＝近 120 個交易日，美股前一晚漲跌和這檔隔天漲跌的相關係數（0～1 越高越同步）。'
+                  '對照表可以在 repo 的 us_peers.csv 修改。</p>')
+    return out
+
+
+def stock_page(code, name, df, a, chip, plan=None, write_json=True, ctx=None):
     """df：加上指標的日 K；a：patterns.analyze 結果；chip：近 20 日法人 DataFrame。"""
     d = df.tail(260)
     series = {k: [None if v != v else round(float(v), 2) for v in d[k]] for k in
@@ -172,6 +211,7 @@ def stock_page(code, name, df, a, chip, plan=None, write_json=True):
 <div class="cards">{cards_html}</div>
 <h2>日 K（近一年，還原權值）</h2><p class="muted">紅 K 漲、綠 K 跌；橘線月線、灰線季線；虛線為關鍵價位。過去的價格已依除權息、減資調整，所以會比當時的實際成交價低一些。</p>
 <div id="k" class="chart"></div>
+{context_html(ctx)}
 <h2>N 字底</h2><p>{_e(n_text)}</p>
 <h2>支撐與壓力</h2><div class="wrap"><table><tr><th>價位</th><th>價格</th><th>日期</th><th>角色</th></tr>{levels_rows}</table></div>
 <h2>型態學檢查表</h2><div class="wrap"><table><tr><th>條件</th><th>數字</th><th>結果</th></tr>{check_rows}</table></div>
@@ -242,7 +282,7 @@ def index_page(rows, screen, data_date, market):
 <p class="muted">資料截至 {data_date} · 更新時間 {dt.datetime.now(dt.timezone(dt.timedelta(hours=8))):%Y-%m-%d %H:%M}（台北）</p>
 {mk}
 <h2>自選股</h2><div class="wrap"><table><tr><th>股票（點名稱看分析）</th><th>收盤</th><th>漲跌</th><th>白話建議／判讀</th><th>均線排列</th><th>RS</th><th>檢查表</th></tr>{trs}</table></div>
-<p class="muted">要加股票：編輯 repo 裡的 watchlist.txt。　<a href="backtest.html">→ 看回測報告：這些條件過去的實際效果</a></p>
+<p class="muted">要加股票：編輯 repo 裡的 watchlist.txt。　<a href="industry.html">→ 產業強弱排行</a>　<a href="backtest.html">→ 回測報告</a></p>
 <h2>全市場篩選</h2>
 {scr('強勢股：四線多排＋RS≥80＋ADX≥25＋週線多頭', screen.get('strong', []), '多個角度同時確認的多頭股，依 RS 排序。RS＝近 3～6 個月漲幅贏過多少比例的股票（1～99）。')}
 {scr('四線多排、站上月線', screen.get('bull', []), '5>10>20>60 日均線、收盤在月線上、20 日均量 1,000 張以上，依量排序。')}
@@ -310,3 +350,39 @@ def backtest_page(r, names):
 <li>只包含資料庫裡有歷史行情的股票；目前上櫃股票的歷史行情若還沒補齊，就只有上市股票。</li>
 </ul></details>"""
     (DOCS / 'backtest.html').write_text(_page('回測報告', body), encoding='utf-8')
+
+
+def industry_page(ind, stocks, names, data_date):
+    """產業強弱排行頁 docs/industry.html。"""
+    if ind is None or ind.empty:
+        body = '<p class="muted"><a href="index.html">← 回總覽</a></p><h1>產業強弱排行</h1><p>還沒有產業分類資料（下一次每日更新會抓）。</p>'
+    else:
+        from .industry import industry_label
+        rows = ''.join(
+            f'<tr><td class="n">{int(r.rank)}</td><td><a href="#ind-{_e(r.industry)}">{_e(r.industry)}</a></td>'
+            f'<td>{industry_label(r.score)}</td><td class="n">{int(r.n)}</td><td class="n">{r.rs:.0f}</td>'
+            f'<td class="n">{r.above20 * 100:.0f}%</td><td class="n">{r.bull * 100:.0f}%</td>'
+            f'<td class="n">{_signed(round(r.r5 * 100, 1), "%")}</td><td class="n">{_signed(round(r.r20 * 100, 1), "%")}</td>'
+            f'<td class="n">{_signed(round(r.chip5))}</td></tr>' for r in ind.itertuples())
+        detail = ''
+        for r in ind.itertuples():
+            mem = stocks[stocks['industry'] == r.industry].sort_values('rs', ascending=False, na_position='last')
+            lis = ''.join(
+                f'<tr><td><a href="stocks/{_e(m.code)}.html">{_e(names.get(m.code, m.code))}（{_e(m.code)}）</a></td>'
+                f'<td class="n">{m.close:g}</td><td class="n">{"—" if pd.isna(m.rs) else f"{m.rs:.0f}"}</td>'
+                f'<td>{"站上" if m.above20 else "跌破"}</td><td class="n">{_signed(round(m.r20 * 100, 1), "%")}</td>'
+                f'<td class="n">{_signed(round(m.chip5))}</td></tr>' for m in mem.head(30).itertuples())
+            detail += (f'<details id="ind-{_e(r.industry)}"><summary><b>{int(r.rank)}. {_e(r.industry)}</b>（{int(r.n)} 檔，'
+                       f'依 RS 排序前 30 檔）</summary><div class="wrap"><table><tr><th>股票</th><th>收盤</th><th>RS</th>'
+                       f'<th>月線</th><th>20 日</th><th>法人 5 日(張)</th></tr>{lis}</table></div></details>')
+        body = f"""<p class="muted"><a href="index.html">← 回總覽</a></p>
+{search_html('')}
+<h1>產業強弱排行</h1>
+<p class="muted">資料截至 {data_date} · 依證交所、櫃買中心產業分類 · 只算 3 檔以上的產業</p>
+<div class="verdict">最強：{"、".join(_e(x) for x in ind['industry'].head(3))}；最弱：{"、".join(_e(x) for x in ind['industry'].tail(3)[::-1])}。
+強勢產業裡的強勢股，是順勢操作最常見的選股方向；弱勢產業裡的股票，就算個股型態好看，也比較容易被拖累。</div>
+<div class="wrap"><table><tr><th>排名</th><th>產業</th><th>強弱</th><th>檔數</th><th>平均 RS</th><th>站上月線</th><th>四線多排</th>
+<th>5 日漲跌</th><th>20 日漲跌</th><th>法人 5 日(張)</th></tr>{rows}</table></div>
+<p class="muted">強弱分數＝平均 RS、站上月線比例、20 日漲跌三項排名的平均。漲跌為產業內中位數。點產業名稱看成分股。</p>
+<h2>各產業成分股</h2>{detail}"""
+    (DOCS / 'industry.html').write_text(_page('產業強弱排行', body), encoding='utf-8')

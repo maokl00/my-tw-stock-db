@@ -99,3 +99,39 @@ def has_market(date, market):
     if not p.exists():
         return False
     return (pd.read_csv(p, usecols=['market'])['market'] == market).any()
+
+
+# ---------- 產業分類與美股 ----------
+
+def save_industries(rows):
+    if not rows:
+        return 0
+    df = pd.DataFrame(rows).drop_duplicates('code', keep='last').sort_values('code')
+    df.to_csv(DATA / 'industries.csv', index=False, lineterminator='\n')
+    return len(df)
+
+
+def load_industries():
+    p = DATA / 'industries.csv'
+    return pd.read_csv(p, dtype={'code': str}) if p.exists() else pd.DataFrame(columns=['code', 'name', 'market', 'industry'])
+
+
+def _us_path(symbol):
+    return DATA / 'us' / (symbol.replace('^', '_').replace('/', '-') + '.csv')
+
+
+def save_us(symbol, rows):
+    if not rows:
+        return 0
+    p = _us_path(symbol)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame(rows)
+    if p.exists():
+        df = pd.concat([pd.read_csv(p), df]).drop_duplicates('date', keep='last')
+    df.sort_values('date').round(4).to_csv(p, index=False, lineterminator='\n')
+    return len(df)
+
+
+def load_us(symbol):
+    p = _us_path(symbol)
+    return pd.read_csv(p) if p.exists() else pd.DataFrame(columns=['date', 'open', 'high', 'low', 'close', 'volume'])

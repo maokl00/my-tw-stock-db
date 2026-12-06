@@ -64,6 +64,26 @@ def update_actions(end, days):
     print('還原股價用的事件：' + '、'.join(f'{k} {v} 筆' for k, v in total.items()), flush=True)
 
 
+def update_industries():
+    """產業分類：一週更新一次就夠。"""
+    p = store.DATA / 'industries.csv'
+    if p.exists() and (dt.datetime.now().timestamp() - p.stat().st_mtime) < 6 * 86400:
+        return
+    n = store.save_industries(sources.industries())
+    print(f'產業分類：{n} 家公司', flush=True)
+
+
+def update_us():
+    """抓 us_peers.csv 裡所有美股的日 K。"""
+    from twdb.peers import all_symbols
+    syms = all_symbols()
+    ok = 0
+    for sym in syms:
+        if store.save_us(sym, sources.us_history(sym)):
+            ok += 1
+    print(f'美股：{ok}/{len(syms)} 檔更新成功', flush=True)
+
+
 def update_tpex_only(date):
     if date.weekday() >= 5:
         return 'weekend'
@@ -102,6 +122,9 @@ def main():
     # 除權息／減資：第一次抓最近 450 天，之後每次抓最近 30 天
     first = not (store.DATA / store.SINGLE_FILE['actions']).exists()
     update_actions(end, 450 if first else max(30, a.backfill + 5))
+    if not a.tpex_only:
+        update_industries()
+        update_us()
 
 
 if __name__ == '__main__':

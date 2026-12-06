@@ -366,3 +366,79 @@ def tpex_ex_rights(start, end):
         fields = [str(f).strip() for f in t.get('fields') or []]
         out += _action_rows(fields, t.get('data') or [], '日期', '前收盤', '參考價', '權/息', '除權息')
     return out
+
+
+# ---------- 產業分類 ----------
+
+INDUSTRY_NAMES = {
+    '01': '水泥', '02': '食品', '03': '塑膠', '04': '紡織纖維', '05': '電機機械', '06': '電器電纜',
+    '08': '玻璃陶瓷', '09': '造紙', '10': '鋼鐵', '11': '橡膠', '12': '汽車', '14': '建材營造',
+    '15': '航運', '16': '觀光餐旅', '17': '金融保險', '18': '貿易百貨', '19': '綜合', '20': '其他',
+    '21': '化學', '22': '生技醫療', '23': '油電燃氣', '24': '半導體', '25': '電腦及週邊設備',
+    '26': '光電', '27': '通信網路', '28': '電子零組件', '29': '電子通路', '30': '資訊服務',
+    '31': '其他電子', '32': '文化創意', '33': '農業科技', '34': '電子商務', '35': '綠能環保',
+    '36': '數位雲端', '37': '運動休閒', '38': '居家生活', '80': '管理股票', '91': '存託憑證',
+}
+
+
+def _pick_key(obj, *cands):
+    for c in cands:
+        if c in obj:
+            return obj[c]
+    return None
+
+
+def industries():
+    """上市＋上櫃公司的產業別。回傳 [{code, name, market, industry}]。"""
+    out = []
+    for url, market in (('https://openapi.twse.com.tw/v1/opendata/t187ap03_L', 'TWSE'),
+                        ('https://www.tpex.org.tw/openapi/v1/mopsfe_t187ap03_O', 'TPEx')):
+        try:
+            rows = _get(url)
+        except FetchError as e:
+            print(f'  ! {market} 產業別：{e}')
+            continue
+        for r in rows if isinstance(rows, list) else []:
+            code = str(_pick_key(r, '公司代號', 'SecuritiesCompanyCode', 'CompanyCode') or '').strip()
+            ind = str(_pick_key(r, '產業別', 'SecuritiesIndustryCode', 'IndustryCode') or '').strip()
+            name = str(_pick_key(r, '公司簡稱', 'CompanyAbbreviation', 'CompanyName') or '').strip()
+            if not STOCK_CODE.match(code):
+                continue
+            ind = ind.zfill(2) if ind.isdigit() else ind
+            out.append({'code': code, 'name': name, 'market': market,
+                        'industry': INDUSTRY_NAMES.get(ind, ind or '未分類')})
+    return out
+
+
+# ---------- 美股（Yahoo Finance，失敗改用 Stooq） ----------
+
+def us_history(symbol, years=2):
+    """美股或美股指數日 K。回傳 [{date, open, high, low, close, volume}]。"""
+    try:
+        js = SESSION.get(f'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}',
+                         params={'range': f'{years}y', 'interval': '1d'}, timeout=TIMEOUT).json()
+        res = js['chart']['result'][0]
+        q = res['indicators']['quote'][0]
+        tz = dt.timezone(dt.timedelta(seconds=res['meta'].get('gmtoffset', -18000)))
+        out = []
+        for i, ts in enumerate(res['timestamp']):
+            c = q['close'][i]
+            if c is None:
+                continue
+            out.append({'date': dt.datetime.fromtimestamp(ts, tz).date().isoformat(), 'open': q['open'][i],
+                        'high': q['high'][i], 'low': q['low'][i], 'close': c, 'volume': q['volume'][i] or 0})
+        if out:
+            return out
+    except Exception as e:  # noqa: BLE001
+        print(f'  ? Yahoo {symbol} 失敗（{e}），改用 Stooq')
+    s = symbol.lower() if symbol.startswith('^') else symbol.lower().replace('.', '-') + '.us'
+    try:
+        r = SESSION.get('https://stooq.com/q/d/l/', params={'s': s, 'i': 'd'}, timeout=TIMEOUT)
+        rows = list(csv.DictReader(io.StringIO(r.text)))
+        since = (dt.date.today() - dt.timedelta(days=365 * years)).isoformat()
+        return [{'date': x['Date'], 'open': num(x['Open']), 'high': num(x['High']), 'low': num(x['Low']),
+                 'close': num(x['Close']), 'volume': num(x.get('Volume')) or 0}
+                for x in rows if x.get('Date', '') >= since and num(x.get('Close'))]
+    except Exception as e:  # noqa: BLE001
+        print(f'  ! 美股 {symbol} 抓不到：{e}')
+        return []
