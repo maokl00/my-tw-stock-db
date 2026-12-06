@@ -42,9 +42,25 @@ TPEX_JSON = {'stat': 'ok', 'date': '20261201', 'tables': [{
              ['70001', '權證', '1', '0', '1', '1', '1', '1', '1', '1']]}]}
 
 
+TWT49U = {'stat': 'OK', 'fields': ['資料日期', '股票代號', '股票名稱', '除權息前收盤價', '除權息參考價', '權值+息值', '權/息',
+                                    '漲停價格', '跌停價格', '開盤競價基準', '減除股利參考價'],
+          'data': [['115年07月16日', '2330', '台積電', '1,200.00', '1,195.00', '5.00', '息', '1', '1', '1', '1'],
+                   ['115年07月17日', '00878', '國泰永續高股息', '22.00', '21.60', '0.40', '息', '1', '1', '1', '1']]}
+TWTAUU = {'stat': 'OK', 'fields': ['恢復買賣日期', '股票代號', '名稱', '停止買賣前收盤價格', '恢復買賣參考價', '漲停價格'],
+          'data': [['115/08/03', '6669', '某公司', '5,500.00', '2,750.00', '1']]}
+TPEX_EX = {'tables': [{'fields': ['除權息日期', '代號', '名稱', '除權息前收盤價', '除權息參考價', '權值+息值', '權/息'],
+                       'data': [['115/07/20', '3105', '穩懋', '200.00', '198.00', '2.00', '息']]}]}
+
+
 @pytest.fixture
 def fake_net(monkeypatch):
     def fake_get(url, params=None, as_text=False, verify=True):
+        if 'TWT49U' in url:
+            return TWT49U
+        if 'TWTAUU' in url:
+            return TWTAUU
+        if 'exDailyQ' in url:
+            return TPEX_EX
         if 'dailyQuotes' in url:
             return TPEX_JSON if params['date'] == '2026/12/01' else {'stat': 'ok', 'tables': [{'date': '', 'fields': [], 'data': []}]}
         if 'MI_INDEX' in url:
@@ -116,10 +132,44 @@ def test_indicators_and_patterns(tmp_path, monkeypatch):
     assert df['kd_k'].between(0, 100).all() if df['kd_k'].notna().all() else df['kd_k'].dropna().between(0, 100).all()
     assert df['rsi6'].dropna().between(0, 100).all()
     a = patterns.analyze(df)
-    assert a['verdict'] and len(a['checks']) == 10 and a['levels']
+    assert a['verdict'] and len(a['checks']) == 13 and a['levels']
+    assert df['adx'].dropna().between(0, 100).all() and df['wk_bull'].notna().any()
     monkeypatch.setattr(report, 'DOCS', tmp_path)
     report.stock_page('9999', '測試股', df, a, None)
     report.index_page([{'code': '9999', 'name': '測試股', 'close': 1.0, 'change_pct': 0.5, 'verdict': 'x',
                         'alignment': '多排', 'score': 3, 'total': 10}], {}, '2026-12-01', None)
     assert '測試股' in (tmp_path / 'stocks' / '9999.html').read_text(encoding='utf-8')
     assert (tmp_path / 'index.html').exists()
+
+
+def test_rs_and_backtest(tmp_path, monkeypatch):
+    from twdb import backtest, features
+    frames = []
+    for i in range(30):
+        f = fake_prices(seed=i)
+        f['code'] = str(1101 + i)
+        f['volume'] = f['volume'] * 10  # 讓均量超過 1,000 張
+        frames.append(f)
+    prices = pd.concat(frames, ignore_index=True)
+    panel = features.build_panel(prices)
+    last = pd.Series({c: df['rs_rating'].iat[-1] for c, df in panel.items()})
+    assert last.min() >= 1 and last.max() <= 99
+    r = backtest.run(panel)
+    assert r and len(r['strategies']) == 5 and r['strategies'][0]['trades'] > 0
+    monkeypatch.setattr(report, 'DOCS', tmp_path)
+    report.backtest_page(r, {})
+    assert '回測報告' in (tmp_path / 'backtest.html').read_text(encoding='utf-8')
+
+
+def test_corporate_actions_and_adjust(fake_net):
+    from twdb.adjust import adjust_prices
+    a = sources.twse_ex_rights(dt.date(2026, 7, 1), dt.date(2026, 7, 31))
+    assert a[0] == {'date': '2026-07-16', 'code': '2330', 'prev_close': 1200.0, 'ref_price': 1195.0, 'kind': '息'}
+    assert sources.twse_capital_reduction(D, D)[0]['ref_price'] == 2750
+    assert sources.tpex_ex_rights(D, D)[0]['code'] == '3105'
+    prices = pd.DataFrame({'date': ['2026-07-15', '2026-07-16', '2026-07-17'], 'code': '2330',
+                           'open': [1200.0, 1195, 1200], 'high': [1200.0, 1200, 1210], 'low': [1190.0, 1190, 1195],
+                           'close': [1200.0, 1198, 1205], 'volume': 1})
+    adj = adjust_prices(prices, pd.DataFrame(a))
+    assert adj['close'].tolist() == pytest.approx([1195.0, 1198, 1205])  # 只有除息日前被調整
+    assert adj['raw_close'].iat[0] == 1200

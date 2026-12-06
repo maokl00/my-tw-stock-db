@@ -17,12 +17,15 @@ import pandas as pd
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / 'data'
 
-KEYS = {'prices': ['date', 'code'], 'institutional': ['date', 'code'], 'index': ['date', 'code']}
+KEYS = {'prices': ['date', 'code'], 'institutional': ['date', 'code'], 'index': ['date', 'code'],
+        'actions': ['date', 'code']}
 COLUMNS = {
     'prices': ['date', 'code', 'name', 'market', 'open', 'high', 'low', 'close', 'volume'],
     'institutional': ['date', 'code', 'foreign', 'trust', 'dealer', 'total'],
     'index': ['date', 'code', 'close'],
+    'actions': ['date', 'code', 'prev_close', 'ref_price', 'kind'],
 }
+SINGLE_FILE = {'index': 'index.csv', 'actions': 'corporate_actions.csv'}  # 這兩種資料量小，存成單一檔
 
 
 def _day_path(kind, day):
@@ -46,8 +49,8 @@ def save(kind, rows):
         return 0
     df = pd.DataFrame(rows)
     df['code'] = df['code'].astype(str)
-    if kind == 'index':
-        _upsert(DATA / 'index.csv', df, KEYS[kind], COLUMNS[kind])
+    if kind in SINGLE_FILE:
+        _upsert(DATA / SINGLE_FILE[kind], df, KEYS[kind], COLUMNS[kind])
         return len(df)
     for day, part in df.groupby(df['date']):
         _upsert(_day_path(kind, day), part, KEYS[kind], COLUMNS[kind])
@@ -66,8 +69,8 @@ def has_date(kind, date):
 
 def load(kind, codes=None, since=None):
     """讀出資料成 DataFrame。codes：只要哪些股票；since：'YYYY-MM-DD' 之後。"""
-    if kind == 'index':
-        p = DATA / 'index.csv'
+    if kind in SINGLE_FILE:
+        p = DATA / SINGLE_FILE[kind]
         df = pd.read_csv(p, dtype={'code': str}) if p.exists() else pd.DataFrame(columns=COLUMNS[kind])
     else:
         files = sorted((DATA / kind).glob('*/*.csv'))

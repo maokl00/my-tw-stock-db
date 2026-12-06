@@ -48,6 +48,22 @@ def update_day(date, force=False):
     return '、'.join(msgs)
 
 
+def update_actions(end, days):
+    """抓除權息、減資事件（用來還原股價），每 60 天一段。"""
+    total = {'上市除權息': 0, '上市減資': 0, '上櫃除權息': 0}
+    start = end - dt.timedelta(days=days)
+    while start <= end:
+        stop = min(start + dt.timedelta(days=59), end)
+        for name, fn in (('上市除權息', sources.twse_ex_rights), ('上市減資', sources.twse_capital_reduction),
+                         ('上櫃除權息', sources.tpex_ex_rights)):
+            try:
+                total[name] += store.save('actions', fn(start, stop))
+            except sources.FetchError as e:
+                print(f'  ! {name} {start}～{stop}：{e}', file=sys.stderr)
+        start = stop + dt.timedelta(days=1)
+    print('還原股價用的事件：' + '、'.join(f'{k} {v} 筆' for k, v in total.items()), flush=True)
+
+
 def update_tpex_only(date):
     if date.weekday() >= 5:
         return 'weekend'
@@ -83,6 +99,9 @@ def main():
         if r != 'weekend':
             print(f'{d}：{ {"skip": "已有資料，跳過", "no-data": "休市或尚未公布"}.get(r, r) }', flush=True)
     print(f'完成，更新 {ok} 個交易日。')
+    # 除權息／減資：第一次抓最近 450 天，之後每次抓最近 30 天
+    first = not (store.DATA / store.SINGLE_FILE['actions']).exists()
+    update_actions(end, 450 if first else max(30, a.backfill + 5))
 
 
 if __name__ == '__main__':

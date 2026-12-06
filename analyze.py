@@ -7,15 +7,21 @@
 
 import datetime as dt
 import pathlib
+import re
 import sys
 
+import pandas as pd
+
 from twdb import store
-from twdb.indicators import add_indicators
+from twdb.adjust import adjust_prices
+from twdb.features import build_panel
 from twdb.patterns import analyze
-from twdb.report import index_page, stock_page
+from twdb import backtest
+from twdb.report import backtest_page, index_page, stock_page
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MIN_DAYS = 70  # 至少要有 70 個交易日才算得出季線
+STOCK = re.compile(r'^[1-9]\d{3}$')
 
 
 def read_watchlist():
@@ -63,57 +69,67 @@ def main():
     prices = store.load('prices', since=since)
     if prices.empty:
         sys.exit('資料庫是空的，請先執行 python update.py --backfill 400')
+    actions = store.load('actions')
+    prices = adjust_prices(prices, actions)
+    n_adj = (prices['adj_factor'] != 1).groupby(prices['code']).any().sum()
+    print(f'還原股價：{len(actions)} 筆除權息／減資事件，影響 {n_adj} 檔股票', flush=True)
     chip_all = store.load('institutional', since=(dt.date.today() - dt.timedelta(days=60)).isoformat())
     names = store.stock_names()
     data_date = prices['date'].max()
 
+    print('計算全市場指標與 RS…', flush=True)
+    general = prices[prices['code'].str.match(r'^[1-9]\d{3}$') | prices['code'].isin(codes)]
+    panel = build_panel(general, min_days=MIN_DAYS)
+
     rows = []
     for code in codes:
-        df = prices[prices['code'] == code]
-        if len(df) < MIN_DAYS:
-            print(f'{code}：資料只有 {len(df)} 天，不足 {MIN_DAYS} 天，先跳過（多補一些歷史資料）')
+        df = panel.get(code)
+        if df is None:
+            print(f'{code}：資料不足 {MIN_DAYS} 天，先跳過（多補一些歷史資料）')
             continue
-        df = add_indicators(df)
         a = analyze(df)
         name = names.get(code, code)
         stock_page(code, name, df, a, chip_all[chip_all['code'] == code])
         rows.append({'code': code, 'name': name, 'close': a['close'], 'change_pct': a['change_pct'],
-                     'verdict': a['verdict'], 'alignment': a['alignment'], 'score': a['score'], 'total': len(a['checks'])})
+                     'verdict': a['verdict'], 'alignment': a['alignment'], 'rs': a['rs_rating'],
+                     'score': a['score'], 'total': len(a['checks'])})
         print(f'{name}（{code}）：{a["verdict"]}，檢查表 {a["score"]}/{len(a["checks"])}')
 
-    # 全市場篩選（只看最近 90 天，速度快）
-    recent = prices[prices['date'] >= (dt.date.fromisoformat(data_date) - dt.timedelta(days=130)).isoformat()]
-    bull, chip_picks = [], []
-    for code, df in recent.groupby('code'):
-        if len(df) < 60 or df['date'].iat[-1] != data_date or not code[0].isdigit() or code.startswith('0'):
+    # 全市場篩選
+    bull, chip_picks, strong = [], [], []
+    for code, df in panel.items():
+        if df['date'].iat[-1] != data_date or not STOCK.match(code):
             continue
-        df = add_indicators(df)
         t, y = df.iloc[-1], df.iloc[-2]
         avg = df['vol_lots'].tail(20).mean()
         if avg < 1000:
             continue
         ch = chip_all[chip_all['code'] == code]
+        rs = t.get('rs_rating')
         item = {'code': code, 'name': names.get(code, code), 'close': float(t['close']),
                 'change_pct': round((t['close'] / y['close'] - 1) * 100, 2), 'ma20': round(float(t['ma20']), 2),
-                'avg_lots': avg, 'trust_streak': trust_streak(ch) if not ch.empty else 0}
-        if t['alignment'] == '多排' and t['close'] > t['ma20']:
+                'avg_lots': avg, 'trust_streak': trust_streak(ch) if not ch.empty else 0,
+                'rs': None if pd.isna(rs) else int(rs), 'adx': None if pd.isna(t['adx']) else round(float(t['adx']), 1)}
+        is_bull = t['alignment'] == '多排' and t['close'] > t['ma20']
+        if is_bull:
             bull.append(item)
+        if (is_bull and item['rs'] is not None and item['rs'] >= 80 and item['adx'] is not None
+                and item['adx'] >= 25 and t['pdi'] > t['mdi'] and t['wk_bull'] is True):
+            strong.append(item)
         last = ch[ch['date'] == data_date]
         if item['trust_streak'] >= 3 and not last.empty and (last['foreign'].iat[0] or 0) > 0:
             chip_picks.append(item)
     bull.sort(key=lambda x: -x['avg_lots'])
+    strong.sort(key=lambda x: -(x['rs'] or 0))
     chip_picks.sort(key=lambda x: (-x['trust_streak'], -x['avg_lots']))
 
     # 篩選出來的股票也各做一頁分析（每類最多 50 檔，和總覽表格一致）
     made = set(r['code'] for r in rows)
-    for item in bull[:50] + chip_picks[:50]:
+    for item in strong[:50] + bull[:50] + chip_picks[:50]:
         code = item['code']
         if code in made:
             continue
-        df = prices[prices['code'] == code]
-        if len(df) < MIN_DAYS:
-            continue
-        df = add_indicators(df)
+        df = panel[code]
         stock_page(code, item['name'], df, analyze(df), chip_all[chip_all['code'] == code])
         made.add(code)
     # 刪掉今天已經不在自選股或篩選名單裡的舊頁面，避免看到過期分析
@@ -122,8 +138,19 @@ def main():
         if f.stem not in made:
             f.unlink()
 
-    index_page(rows, {'bull': bull, 'chip': chip_picks}, data_date, market_summary())
-    print(f'報告已寫到 docs/（資料截至 {data_date}；多排 {len(bull)} 檔、法人雙買 {len(chip_picks)} 檔）')
+    print('回測中…', flush=True)
+    bt = backtest.run(panel, store.load('index', codes=['TAIEX']))
+    backtest_page(bt, names)
+    # 回測最近交易的股票如果沒有分析頁，連結會失效；補做頁面
+    if bt:
+        for t in bt['strategies'][-1]['recent']:
+            if t['code'] not in made and t['code'] in panel:
+                stock_page(t['code'], names.get(t['code'], t['code']), panel[t['code']], analyze(panel[t['code']]),
+                           chip_all[chip_all['code'] == t['code']])
+                made.add(t['code'])
+
+    index_page(rows, {'strong': strong, 'bull': bull, 'chip': chip_picks}, data_date, market_summary())
+    print(f'報告已寫到 docs/（資料截至 {data_date}；強勢 {len(strong)} 檔、多排 {len(bull)} 檔、法人雙買 {len(chip_picks)} 檔）')
 
 
 if __name__ == '__main__':

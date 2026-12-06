@@ -310,3 +310,59 @@ def tpex_institutional(date):
         out.append({'date': date.isoformat(), 'code': code, 'foreign': f, 'trust': t, 'dealer': d,
                     'total': int(tot) if tot is not None else f + t + d})
     return out
+
+
+# ---------- 除權息、減資（用來還原股價） ----------
+
+def _action_rows(fields, data, date_kw, prev_kw, ref_kw, kind_kw=None, kind_default=''):
+    idate = _find_col(fields, date_kw)
+    ic = _find_col(fields, '代號')
+    ip, ir = _find_col(fields, prev_kw), _find_col(fields, ref_kw)
+    ik = _find_col(fields, kind_kw) if kind_kw else None
+    if None in (idate, ic, ip, ir):
+        return []
+    out = []
+    for row in data:
+        code = str(row[ic]).strip()
+        d = _digits_date(row[idate])
+        p, r = num(row[ip]), num(row[ir])
+        if not (STOCK_CODE.match(code) or ETF_CODE.match(code)) or not d or not p or not r:
+            continue
+        out.append({'date': d.isoformat(), 'code': code, 'prev_close': p, 'ref_price': r,
+                    'kind': (re.sub(r'<[^>]+>', '', str(row[ik])).strip() if ik is not None else '') or kind_default})
+    return out
+
+
+def twse_ex_rights(start, end):
+    """上市除權除息（TWT49U）：除權息前收盤價、除權息參考價。"""
+    js = _get('https://www.twse.com.tw/rwd/zh/exRight/TWT49U',
+              {'startDate': _ymd(start), 'endDate': _ymd(end), 'response': 'json'})
+    if str(js.get('stat', '')).upper() != 'OK':
+        return []
+    out = []
+    for _, fields, data in _tables(js):
+        out += _action_rows(fields, data, '資料日期', '除權息前收盤價', '除權息參考價', '權/息', '除權息')
+    return out
+
+
+def twse_capital_reduction(start, end):
+    """上市減資恢復買賣（TWTAUU）：停止買賣前收盤價、恢復買賣參考價。"""
+    js = _get('https://www.twse.com.tw/rwd/zh/reducation/TWTAUU',
+              {'startDate': _ymd(start), 'endDate': _ymd(end), 'response': 'json'})
+    if str(js.get('stat', '')).upper() != 'OK':
+        return []
+    out = []
+    for _, fields, data in _tables(js):
+        out += _action_rows(fields, data, '恢復買賣日期', '停止買賣前收盤價', '恢復買賣參考價', None, '減資')
+    return out
+
+
+def tpex_ex_rights(start, end):
+    """上櫃除權除息（櫃買中心新版網站）。"""
+    js = _get('https://www.tpex.org.tw/www/zh-tw/bulletin/exDailyQ',
+              {'startDate': start.strftime('%Y/%m/%d'), 'endDate': end.strftime('%Y/%m/%d'), 'response': 'json'})
+    out = []
+    for t in js.get('tables') or []:
+        fields = [str(f).strip() for f in t.get('fields') or []]
+        out += _action_rows(fields, t.get('data') or [], '日期', '前收盤', '參考價', '權/息', '除權息')
+    return out

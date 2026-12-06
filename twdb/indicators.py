@@ -37,6 +37,30 @@ def add_indicators(df):
         dn = (-diff.clip(upper=0)).ewm(alpha=1 / n, adjust=False).mean()
         df[f'rsi{n}'] = 100 - 100 / (1 + up / dn.replace(0, np.nan))
 
+    # ADX／DMI（14）：趨勢強度。ADX ≥ 25 有趨勢、< 20 盤整；+DI > −DI 代表多方主導
+    prev_c = c.shift()
+    tr = pd.concat([h - l, (h - prev_c).abs(), (l - prev_c).abs()], axis=1).max(axis=1)
+    up_move, dn_move = h.diff(), -l.diff()
+    pdm = up_move.where((up_move > dn_move) & (up_move > 0), 0.0)
+    mdm = dn_move.where((dn_move > up_move) & (dn_move > 0), 0.0)
+    w = lambda x: x.ewm(alpha=1 / 14, adjust=False).mean()  # noqa: E731（Wilder 平滑）
+    atr = w(tr)
+    df['pdi'] = 100 * w(pdm) / atr.replace(0, np.nan)
+    df['mdi'] = 100 * w(mdm) / atr.replace(0, np.nan)
+    dx = 100 * (df['pdi'] - df['mdi']).abs() / (df['pdi'] + df['mdi']).replace(0, np.nan)
+    df['adx'] = w(dx.fillna(0))
+    df.loc[df.index < 27, ['pdi', 'mdi', 'adx']] = np.nan  # 前 27 天還不穩定
+
+    # 週線：用「上一個已收完的週」判斷，避免偷看未來
+    d = pd.to_datetime(df['date'])
+    wk = df.set_index(d)['close'].resample('W-FRI').last().dropna()
+    wk_ma10 = wk.rolling(10).mean()
+    wk_bull = (wk > wk_ma10) & (wk_ma10 > wk_ma10.shift(1))
+    wk_end = d.dt.to_period('W-FRI').dt.start_time - pd.Timedelta(days=1)  # 本週起點（週六）的前一天＝上週五
+    df['wk_close'] = wk_end.map(wk).values
+    df['wk_ma10'] = wk_end.map(wk_ma10).values
+    df['wk_bull'] = wk_end.map(wk_bull.where(wk_ma10.notna())).values
+
     df['bias20'] = (c / df['ma20'] - 1) * 100
     df['alignment'] = [_alignment(r) for r in df[['ma5', 'ma10', 'ma20', 'ma60']].itertuples(index=False)]
     return df

@@ -13,7 +13,13 @@ N_LOOKBACK = 40  # N 字底在最近 40 個交易日內找
 
 
 def _r(x, nd=2):
-    return None if x is None or (isinstance(x, float) and math.isnan(x)) else round(float(x), nd)
+    if x is None or (isinstance(x, float) and math.isnan(x)):
+        return None
+    return int(round(float(x))) if nd == 0 else round(float(x), nd)
+
+
+def _ok(x):
+    return x is not None and not (isinstance(x, float) and math.isnan(x)) and not pd.isna(x)
 
 
 def swings(df, k=PIVOT):
@@ -110,9 +116,23 @@ def analyze(df):
         ('MACD 柱狀體為正', f"柱狀體 {_r(t['macd_osc'])}", t['macd_osc'] > 0),
         ('帶量（≥ 前 5 日均量 1.5 倍）', f'量比 {_r(vol_ratio)} 倍', vol_ratio >= 1.5),
     ]
+    rs = t.get('rs_rating')
+    adx, pdi, mdi = t.get('adx'), t.get('pdi'), t.get('mdi')
+    wk = t.get('wk_bull')
+    checks += [
+        ('相對強弱 RS ≥ 80（贏過八成股票）', f'RS 等級 {_r(rs, 0)}' if _ok(rs) else 'RS：資料不足（需 126 個交易日）', _ok(rs) and rs >= 80),
+        ('ADX ≥ 25 且多方主導（+DI > −DI）', f'ADX {_r(adx, 1)}、+DI {_r(pdi, 1)}、−DI {_r(mdi, 1)}' if _ok(adx) else 'ADX：資料不足',
+         _ok(adx) and adx >= 25 and pdi > mdi),
+        ('週線多頭（週收盤在 10 週線上、10 週線上揚）',
+         f"上週收 {_r(t.get('wk_close'))}／10 週線 {_r(t.get('wk_ma10'))}" if _ok(t.get('wk_ma10')) else '週線：資料不足',
+         bool(wk) if _ok(wk) else False),
+    ]
     checks = [{'item': a, 'detail': b, 'pass': bool(c) if not pd.isna(c) else False} for a, b, c in checks]
 
     verdict, advice = _verdict(tr, close, t, ma20_slope, n)
+    if _ok(adx):
+        advice = advice + ([f'ADX {adx:.0f}：趨勢明確，順勢操作的訊號可信度較高。'] if adx >= 25 else
+                           [f'ADX {adx:.0f}：偏盤整，突破和均線訊號容易失敗，宜縮小部位或等 ADX 上升。'] if adx < 20 else [])
     return {
         'date': t['date'], 'close': close,
         'change': _r(close - y['close']), 'change_pct': _r((close / y['close'] - 1) * 100),
@@ -122,6 +142,9 @@ def analyze(df):
         'ma20_slope5': _r(ma20_slope, 1), 'kd_k': _r(t['kd_k'], 1), 'kd_d': _r(t['kd_d'], 1),
         'macd_osc': _r(t['macd_osc']), 'rsi6': _r(t['rsi6'], 1), 'alignment': t['alignment'],
         'volume_lots': _r(t['vol_lots'], 0), 'vol_ratio': _r(vol_ratio),
+        'rs_rating': _r(rs, 0) if _ok(rs) else None, 'adx': _r(adx, 1) if _ok(adx) else None,
+        'pdi': _r(pdi, 1) if _ok(pdi) else None, 'mdi': _r(mdi, 1) if _ok(mdi) else None,
+        'wk_bull': bool(wk) if _ok(wk) else None,
         'trend': tr, 'trend_text': tr_text, 'n': n, 'levels': uniq, 'checks': checks,
         'score': sum(c['pass'] for c in checks), 'verdict': verdict, 'advice': advice,
         'swing_highs': highs[-4:], 'swing_lows': lows[-4:],
