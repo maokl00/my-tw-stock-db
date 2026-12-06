@@ -27,7 +27,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: 補資料
-        run: python update.py --backfill ${{ github.event.inputs.days }}
+        run: python -u update.py --backfill ${{ github.event.inputs.days }}
       - name: 產生分析報告
         run: python analyze.py || echo '資料還不夠產生報告'
       - name: 存回 repo
