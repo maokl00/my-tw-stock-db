@@ -94,7 +94,8 @@ def search_list(items):
 
 def _page(title, body, head=''):
     return (f'<!DOCTYPE html><html lang="zh-Hant-TW"><head><meta charset="utf-8">'
-            f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{_e(title)}</title>'
+            f'<meta name="viewport" content="width=device-width,initial-scale=1">'
+            f'<meta name="robots" content="noindex,nofollow,noarchive"><title>{_e(title)}</title>'
             f'<style>{CSS}{SEARCH_CSS}</style>{head}</head><body><main>{body}'
             f'<p class="muted" style="margin-top:40px">{_e(DISCLAIMER)}</p></main></body></html>')
 
@@ -250,6 +251,7 @@ def index_page(rows, screen, data_date, market):
     DOCS.mkdir(exist_ok=True)
     (DOCS / 'index.html').write_text(_page('我的台股分析資料庫', body), encoding='utf-8')
     (DOCS / '.nojekyll').write_text('')
+    (DOCS / 'robots.txt').write_text('User-agent: *\nDisallow: /\n')  # 請搜尋引擎不要收錄
 
 
 def backtest_page(r, names):
