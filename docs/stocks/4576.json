@@ -3,9 +3,9 @@
  "close": 237.0,
  "change": 9.0,
  "change_pct": 3.95,
- "peak": 291.0,
+ "peak": 289.95605381165916,
  "peak_date": "2026-05-27",
- "from_peak_pct": -18.6,
+ "from_peak_pct": -18.3,
  "ma5": 217.8,
  "ma20": 188.4,
  "ma60": 211.04,
@@ -15,8 +15,13 @@
  "macd_osc": 8.67,
  "rsi6": 80.9,
  "alignment": "交叉混雜",
- "volume_lots": 12291.0,
+ "volume_lots": 12291,
  "vol_ratio": 3.36,
+ "rs_rating": 86,
+ "adx": 20.7,
+ "pdi": 41.0,
+ "mdi": 21.9,
+ "wk_bull": false,
  "trend": "空頭",
  "trend_text": "頭頭低（236→214.5）、底底低（160→141）",
  "n": {
@@ -37,7 +42,7 @@
  "levels": [
   {
    "label": "期間最高",
-   "price": 291.0,
+   "price": 289.95605381165916,
    "date": "2026-05-27",
    "role": "壓力"
   },
@@ -158,9 +163,24 @@
    "item": "帶量（≥ 前 5 日均量 1.5 倍）",
    "detail": "量比 3.36 倍",
    "pass": true
+  },
+  {
+   "item": "相對強弱 RS ≥ 80（贏過八成股票）",
+   "detail": "RS 等級 86",
+   "pass": true
+  },
+  {
+   "item": "ADX ≥ 25 且多方主導（+DI > −DI）",
+   "detail": "ADX 20.7、+DI 41.0、−DI 21.9",
+   "pass": false
+  },
+  {
+   "item": "週線多頭（週收盤在 10 週線上、10 週線上揚）",
+   "detail": "上週收 174.0／10 週線 199.75",
+   "pass": false
   }
  ],
- "score": 7,
+ "score": 8,
  "verdict": "空頭中的反彈",
  "advice": [
   "趨勢仍是頭頭低、底底低，季線之上；這裡比較像反彈，不是確認買點。",

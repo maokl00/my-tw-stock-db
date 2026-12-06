@@ -12,11 +12,16 @@
  "ma20_slope5": 4.8,
  "kd_k": 92.5,
  "kd_d": 86.5,
- "macd_osc": 1.72,
+ "macd_osc": 1.71,
  "rsi6": 82.6,
  "alignment": "多排",
- "volume_lots": 4430.0,
+ "volume_lots": 4430,
  "vol_ratio": 0.92,
+ "rs_rating": 98,
+ "adx": 47.9,
+ "pdi": 41.0,
+ "mdi": 5.9,
+ "wk_bull": true,
  "trend": "盤整",
  "trend_text": "高點 36→36、低點 34.6→31.15，方向不一致",
  "n": {
@@ -145,21 +150,37 @@
   },
   {
    "item": "MACD 柱狀體為正",
-   "detail": "柱狀體 1.72",
+   "detail": "柱狀體 1.71",
    "pass": true
   },
   {
    "item": "帶量（≥ 前 5 日均量 1.5 倍）",
    "detail": "量比 0.92 倍",
    "pass": false
+  },
+  {
+   "item": "相對強弱 RS ≥ 80（贏過八成股票）",
+   "detail": "RS 等級 98",
+   "pass": true
+  },
+  {
+   "item": "ADX ≥ 25 且多方主導（+DI > −DI）",
+   "detail": "ADX 47.9、+DI 41.0、−DI 5.9",
+   "pass": true
+  },
+  {
+   "item": "週線多頭（週收盤在 10 週線上、10 週線上揚）",
+   "detail": "上週收 44.2／10 週線 36.44",
+   "pass": true
   }
  ],
- "score": 8,
+ "score": 11,
  "verdict": "偏多整理",
  "advice": [
   "股價在月線、季線之上，但波段方向還不明確。",
   "等帶量突破前一個波段高點，才算確認；突破後回測不破是較好的進場點。",
-  "停損參考 31.4 元。"
+  "停損參考 31.4 元。",
+  "ADX 48：趨勢明確，順勢操作的訊號可信度較高。"
  ],
  "swing_highs": [
   {

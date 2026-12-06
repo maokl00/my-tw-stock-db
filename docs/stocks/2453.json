@@ -15,8 +15,13 @@
  "macd_osc": 0.93,
  "rsi6": 70.6,
  "alignment": "多排",
- "volume_lots": 17657.0,
+ "volume_lots": 17657,
  "vol_ratio": 3.69,
+ "rs_rating": 96,
+ "adx": 22.9,
+ "pdi": 29.1,
+ "mdi": 11.6,
+ "wk_bull": true,
  "trend": "多頭",
  "trend_text": "頭頭高（54.3→62.8）、底底高（48.35→50.5）",
  "n": {
@@ -158,9 +163,24 @@
    "item": "帶量（≥ 前 5 日均量 1.5 倍）",
    "detail": "量比 3.69 倍",
    "pass": true
+  },
+  {
+   "item": "相對強弱 RS ≥ 80（贏過八成股票）",
+   "detail": "RS 等級 96",
+   "pass": true
+  },
+  {
+   "item": "ADX ≥ 25 且多方主導（+DI > −DI）",
+   "detail": "ADX 22.9、+DI 29.1、−DI 11.6",
+   "pass": false
+  },
+  {
+   "item": "週線多頭（週收盤在 10 週線上、10 週線上揚）",
+   "detail": "上週收 56.5／10 週線 54.27",
+   "pass": true
   }
  ],
- "score": 10,
+ "score": 12,
  "verdict": "多頭格局",
  "advice": [
   "頭頭高、底底高，均線多排：林穎「回後買上漲」——拉回不破前低、紅 K 站回 5 日線再買。",

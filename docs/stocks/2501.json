@@ -3,9 +3,9 @@
  "close": 21.65,
  "change": 0.1,
  "change_pct": 0.46,
- "peak": 28.4,
+ "peak": 26.949787234042553,
  "peak_date": "2026-06-18",
- "from_peak_pct": -23.8,
+ "from_peak_pct": -19.7,
  "ma5": 21.44,
  "ma20": 20.97,
  "ma60": 20.94,
@@ -15,15 +15,20 @@
  "macd_osc": 0.09,
  "rsi6": 62.9,
  "alignment": "多排",
- "volume_lots": 1766.0,
+ "volume_lots": 1766,
  "vol_ratio": 0.99,
+ "rs_rating": 77,
+ "adx": 20.7,
+ "pdi": 30.9,
+ "mdi": 16.6,
+ "wk_bull": false,
  "trend": "多頭",
  "trend_text": "頭頭高（21.55→21.7）、底底高（19.8→19.85）",
  "n": null,
  "levels": [
   {
    "label": "期間最高",
-   "price": 28.4,
+   "price": 26.949787234042553,
    "date": "2026-06-18",
    "role": "壓力"
   },
@@ -119,6 +124,21 @@
   {
    "item": "帶量（≥ 前 5 日均量 1.5 倍）",
    "detail": "量比 0.99 倍",
+   "pass": false
+  },
+  {
+   "item": "相對強弱 RS ≥ 80（贏過八成股票）",
+   "detail": "RS 等級 77",
+   "pass": false
+  },
+  {
+   "item": "ADX ≥ 25 且多方主導（+DI > −DI）",
+   "detail": "ADX 20.7、+DI 30.9、−DI 16.6",
+   "pass": false
+  },
+  {
+   "item": "週線多頭（週收盤在 10 週線上、10 週線上揚）",
+   "detail": "上週收 21.55／10 週線 20.68",
    "pass": false
   }
  ],

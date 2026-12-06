@@ -3,9 +3,9 @@
  "close": 160.0,
  "change": -12.0,
  "change_pct": -6.98,
- "peak": 203.5,
+ "peak": 202.22220930232555,
  "peak_date": "2026-03-27",
- "from_peak_pct": -21.4,
+ "from_peak_pct": -20.9,
  "ma5": 162.3,
  "ma20": 138.75,
  "ma60": 130.44,
@@ -15,15 +15,20 @@
  "macd_osc": 3.84,
  "rsi6": 59.9,
  "alignment": "多排",
- "volume_lots": 29508.0,
+ "volume_lots": 29508,
  "vol_ratio": 0.78,
+ "rs_rating": 93,
+ "adx": 21.7,
+ "pdi": 29.3,
+ "mdi": 14.0,
+ "wk_bull": true,
  "trend": "多頭",
  "trend_text": "頭頭高（145→150.5）、底底高（93.2→105）",
  "n": null,
  "levels": [
   {
    "label": "期間最高",
-   "price": 203.5,
+   "price": 202.22220930232555,
    "date": "2026-03-27",
    "role": "壓力"
   },
@@ -126,9 +131,24 @@
    "item": "帶量（≥ 前 5 日均量 1.5 倍）",
    "detail": "量比 0.78 倍",
    "pass": false
+  },
+  {
+   "item": "相對強弱 RS ≥ 80（贏過八成股票）",
+   "detail": "RS 等級 93",
+   "pass": true
+  },
+  {
+   "item": "ADX ≥ 25 且多方主導（+DI > −DI）",
+   "detail": "ADX 21.7、+DI 29.3、−DI 14.0",
+   "pass": false
+  },
+  {
+   "item": "週線多頭（週收盤在 10 週線上、10 週線上揚）",
+   "detail": "上週收 139.5／10 週線 126.92",
+   "pass": true
   }
  ],
- "score": 7,
+ "score": 9,
  "verdict": "多頭格局",
  "advice": [
   "頭頭高、底底高，均線多排：林穎「回後買上漲」——拉回不破前低、紅 K 站回 5 日線再買。",
