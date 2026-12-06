@@ -104,6 +104,24 @@ def main():
     bull.sort(key=lambda x: -x['avg_lots'])
     chip_picks.sort(key=lambda x: (-x['trust_streak'], -x['avg_lots']))
 
+    # 篩選出來的股票也各做一頁分析（每類最多 50 檔，和總覽表格一致）
+    made = set(r['code'] for r in rows)
+    for item in bull[:50] + chip_picks[:50]:
+        code = item['code']
+        if code in made:
+            continue
+        df = prices[prices['code'] == code]
+        if len(df) < MIN_DAYS:
+            continue
+        df = add_indicators(df)
+        stock_page(code, item['name'], df, analyze(df), chip_all[chip_all['code'] == code])
+        made.add(code)
+    # 刪掉今天已經不在自選股或篩選名單裡的舊頁面，避免看到過期分析
+    stock_dir = ROOT / 'docs' / 'stocks'
+    for f in stock_dir.glob('*.*'):
+        if f.stem not in made:
+            f.unlink()
+
     index_page(rows, {'bull': bull, 'chip': chip_picks}, data_date, market_summary())
     print(f'報告已寫到 docs/（資料截至 {data_date}；多排 {len(bull)} 檔、法人雙買 {len(chip_picks)} 檔）')
 

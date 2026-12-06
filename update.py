@@ -4,6 +4,7 @@
     python update.py                 # 抓今天（台北時間）
     python update.py --date 2026-12-01
     python update.py --backfill 250  # 往回補最近 250 個日曆天（約 8 個月），已有的日子會跳過
+    python update.py --backfill 400 --tpex-only  # 只補缺少的上櫃行情
 
 週六、週日自動跳過；遇到假日官方沒資料，也會自動跳過。
 """
@@ -47,22 +48,40 @@ def update_day(date, force=False):
     return '、'.join(msgs)
 
 
+def update_tpex_only(date):
+    if date.weekday() >= 5:
+        return 'weekend'
+    if not store.has_market(date, 'TWSE'):
+        return 'no-data'  # 那天上市也沒資料＝休市或還沒補
+    if store.has_market(date, 'TPEx'):
+        return 'skip'
+    try:
+        rows = sources.tpex_prices(date)
+    except sources.FetchError as e:
+        print(f'  ! 上櫃行情：{e}', file=sys.stderr)
+        rows = []
+    if not rows:
+        return '上櫃行情抓不到'
+    return f'上櫃行情 {store.save("prices", rows)} 筆'
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--date', help='YYYY-MM-DD，預設今天')
     ap.add_argument('--backfill', type=int, default=0, help='往回補幾個日曆天')
     ap.add_argument('--force', action='store_true', help='已經有的日子也重抓')
+    ap.add_argument('--tpex-only', action='store_true', help='只補缺少的上櫃行情')
     a = ap.parse_args()
 
     end = dt.date.fromisoformat(a.date) if a.date else dt.datetime.now(TAIPEI).date()
     days = [end - dt.timedelta(days=i) for i in range(max(1, a.backfill))]
     ok = 0
     for d in sorted(days):
-        r = update_day(d, force=a.force or (a.backfill == 0))
+        r = update_tpex_only(d) if a.tpex_only else update_day(d, force=a.force or (a.backfill == 0))
         if r not in ('weekend', 'skip', 'no-data'):
             ok += 1
         if r != 'weekend':
-            print(f'{d}：{ {"skip": "已有資料，跳過", "no-data": "休市或尚未公布"}.get(r, r) }')
+            print(f'{d}：{ {"skip": "已有資料，跳過", "no-data": "休市或尚未公布"}.get(r, r) }', flush=True)
     print(f'完成，更新 {ok} 個交易日。')
 
 

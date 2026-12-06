@@ -35,9 +35,18 @@ TPEX_INSTI = ('資料日期,代號,名稱,外資及陸資買賣超股數,投信�
               '1151201,3105,穩懋,"5,430,000","1,871,000",0,"7,301,000"\n')
 
 
+TPEX_JSON = {'stat': 'ok', 'date': '20261201', 'tables': [{
+    'title': '上櫃股票行情', 'date': '20261201',
+    'fields': ['代號', '名稱', '收盤 ', '漲跌', '開盤 ', '最高 ', '最低', '均價 ', '成交股數  ', '成交金額(元)'],
+    'data': [['3105', '穩懋', '537.00', '+48.50', '490.00', '537.00', '489.00', '520.00', '27,123,000', '1'],
+             ['70001', '權證', '1', '0', '1', '1', '1', '1', '1', '1']]}]}
+
+
 @pytest.fixture
 def fake_net(monkeypatch):
     def fake_get(url, params=None, as_text=False, verify=True):
+        if 'dailyQuotes' in url:
+            return TPEX_JSON if params['date'] == '2026/12/01' else {'stat': 'ok', 'tables': [{'date': '', 'fields': [], 'data': []}]}
         if 'MI_INDEX' in url:
             return TWSE_MI_INDEX
         if 'T86' in url:
@@ -63,7 +72,20 @@ def test_twse_parse(fake_net):
 def test_tpex_parse(fake_net):
     p = sources.tpex_prices(D)
     assert len(p) == 1 and p[0]['close'] == 537 and p[0]['volume'] == 27123000 and p[0]['market'] == 'TPEx'
-    assert sources.tpex_prices(dt.date(2026, 11, 30)) == []  # 回傳日期不符就丟掉
+    assert sources.tpex_prices(dt.date(2026, 11, 30)) == []  # 新版沒資料、舊版日期不符 → 空
+    assert sources.tpex_prices_csv(D)[0]['close'] == 537
+
+
+def test_tpex_only_backfill(tmp_path, monkeypatch, fake_net):
+    import update
+    monkeypatch.setattr(store, 'DATA', tmp_path)
+    prices, _ = sources.twse_prices_and_index(D)
+    store.save('prices', prices)
+    assert not store.has_market(D, 'TPEx')
+    assert update.update_tpex_only(D).startswith('上櫃行情 1')
+    assert store.has_market(D, 'TPEx') and store.has_market(D, 'TWSE')
+    assert update.update_tpex_only(D) == 'skip'
+    assert update.update_tpex_only(dt.date(2026, 11, 30)) == 'no-data'
     i = sources.tpex_institutional(D)
     assert i[0]['foreign'] == 5430000 and i[0]['trust'] == 1871000
 

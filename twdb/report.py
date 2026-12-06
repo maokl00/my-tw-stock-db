@@ -148,8 +148,8 @@ def index_page(rows, screen, data_date, market):
         if not items:
             return f'<h3>{_e(title)}</h3><p class="muted">今天沒有符合的股票。{_e(note)}</p>'
         return (f'<h3>{_e(title)}（{len(items)} 檔）</h3><p class="muted">{_e(note)}</p><div class="wrap"><table>'
-                '<tr><th>股票</th><th>收盤</th><th>漲跌</th><th>月線</th><th>日均量(張)</th><th>投信連買</th></tr>' + ''.join(
-                    f'<tr><td>{_e(x["name"])}（{_e(x["code"])}）</td><td class="n">{x["close"]:g}</td>'
+                '<tr><th>股票（點名稱看分析）</th><th>收盤</th><th>漲跌</th><th>月線</th><th>日均量(張)</th><th>投信連買</th></tr>' + ''.join(
+                    f'<tr><td><a href="stocks/{_e(x["code"])}.html">{_e(x["name"])}（{_e(x["code"])}）</a></td><td class="n">{x["close"]:g}</td>'
                     f'<td class="n">{_signed(x["change_pct"], "%")}</td><td class="n">{x["ma20"]:g}</td>'
                     f'<td class="n">{x["avg_lots"]:,.0f}</td><td class="n">{x["trust_streak"]}</td></tr>' for x in items[:50])
                 + '</table></div>')
@@ -160,7 +160,7 @@ def index_page(rows, screen, data_date, market):
     body = f"""<h1>我的台股分析資料庫</h1>
 <p class="muted">資料截至 {data_date} · 更新時間 {dt.datetime.now(dt.timezone(dt.timedelta(hours=8))):%Y-%m-%d %H:%M}（台北）</p>
 {mk}
-<h2>自選股</h2><div class="wrap"><table><tr><th>股票</th><th>收盤</th><th>漲跌</th><th>判讀</th><th>均線排列</th><th>檢查表</th></tr>{trs}</table></div>
+<h2>自選股</h2><div class="wrap"><table><tr><th>股票（點名稱看分析）</th><th>收盤</th><th>漲跌</th><th>判讀</th><th>均線排列</th><th>檢查表</th></tr>{trs}</table></div>
 <p class="muted">要加股票：編輯 repo 裡的 watchlist.txt。</p>
 <h2>全市場篩選</h2>
 {scr('四線多排、站上月線', screen.get('bull', []), '5>10>20>60 日均線、收盤在月線上、20 日均量 1,000 張以上，依量排序。')}

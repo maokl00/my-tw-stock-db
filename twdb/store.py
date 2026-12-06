@@ -88,3 +88,11 @@ def stock_names():
         return {}
     df = pd.read_csv(p, dtype={'code': str})
     return dict(zip(df['code'], df['name']))
+
+
+def has_market(date, market):
+    """那一天的行情檔裡有沒有某個市場（TWSE／TPEx）的資料。"""
+    p = _day_path('prices', date.isoformat())
+    if not p.exists():
+        return False
+    return (pd.read_csv(p, usecols=['market'])['market'] == market).any()

@@ -213,8 +213,64 @@ def _row_date(r):
         return None
 
 
+def _digits_date(s):
+    """'20251103'、'2025/11/03'、'114/11/03' → date；看不懂回 None。"""
+    d = re.sub(r'\D', '', str(s or ''))
+    try:
+        if len(d) == 8:
+            return dt.date(int(d[:4]), int(d[4:6]), int(d[6:]))
+        if len(d) == 7:
+            return dt.date(int(d[:3]) + 1911, int(d[3:5]), int(d[5:]))
+    except ValueError:
+        pass
+    return None
+
+
+def tpex_prices_json(date):
+    """櫃買中心新版網站的每日行情（可以指定日期，用來補歷史）。"""
+    js = _get('https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes',
+              {'date': date.strftime('%Y/%m/%d'), 'id': '', 'response': 'json'})
+    out = []
+    for t in js.get('tables') or []:
+        fields = [str(f).strip() for f in t.get('fields') or []]
+        got = _digits_date(t.get('date') or js.get('date'))
+        if got and got != date:
+            continue
+        ic, ix = _find_start(fields, '代號'), _find_start(fields, '收盤')
+        if ic is None or ix is None:
+            continue
+        iname, io_ = _find_start(fields, '名稱'), _find_start(fields, '開盤')
+        ih, il, iv = _find_start(fields, '最高'), _find_start(fields, '最低'), _find_start(fields, '成交股數')
+        for row in t.get('data') or []:
+            code = str(row[ic]).strip()
+            if not (STOCK_CODE.match(code) or ETF_CODE.match(code)):
+                continue
+            c = num(row[ix])
+            if c is None:
+                continue
+            out.append({'date': date.isoformat(), 'code': code,
+                        'name': str(row[iname]).strip() if iname is not None else '',
+                        'market': 'TPEx', 'open': num(row[io_]) if io_ is not None else None,
+                        'high': num(row[ih]) if ih is not None else None,
+                        'low': num(row[il]) if il is not None else None, 'close': c,
+                        'volume': int(num(row[iv]) or 0) if iv is not None else 0})
+    return out
+
+
 def tpex_prices(date):
-    """上櫃股票每日行情。"""
+    """上櫃股票每日行情：先用新版（可指定日期），失敗再用舊版（只有最新一天）。"""
+    try:
+        out = tpex_prices_json(date)
+        if out:
+            return out
+        print(f'  ? 上櫃新版行情 {date} 沒有資料，改用舊版')
+    except FetchError as e:
+        print(f'  ? 上櫃新版行情失敗（{e}），改用舊版')
+    return tpex_prices_csv(date)
+
+
+def tpex_prices_csv(date):
+    """上櫃股票每日行情（舊版 CSV；只回最新一天，日期不符會回空）。"""
     rows = _tpex_csv('https://www.tpex.org.tw/web/stock/aftertrading/DAILY_CLOSE_quotes/'
                      'stk_quote_result.php?l=zh-tw&o=data', date)
     out = []
