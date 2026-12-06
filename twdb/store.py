@@ -1,0 +1,90 @@
+"""資料庫：每個交易日一個 CSV 檔，放在 data/ 底下。
+
+一天一個檔，每天只新增檔案、不改舊檔，git 歷史才不會越長越肥。
+
+data/prices/2026/2026-12-01.csv        每日行情（上市＋上櫃）
+data/institutional/2026/2026-12-01.csv 三大法人買賣超
+data/index.csv                 加權指數
+data/stocks.csv                股票代號、名稱、市場
+
+同一天同一檔重複寫入時，以新的覆蓋舊的。
+"""
+
+import pathlib
+
+import pandas as pd
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DATA = ROOT / 'data'
+
+KEYS = {'prices': ['date', 'code'], 'institutional': ['date', 'code'], 'index': ['date', 'code']}
+COLUMNS = {
+    'prices': ['date', 'code', 'name', 'market', 'open', 'high', 'low', 'close', 'volume'],
+    'institutional': ['date', 'code', 'foreign', 'trust', 'dealer', 'total'],
+    'index': ['date', 'code', 'close'],
+}
+
+
+def _day_path(kind, day):
+    return DATA / kind / day[:4] / f'{day}.csv'
+
+
+def _upsert(path, df, keys, columns):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    df = df.reindex(columns=columns)
+    if path.exists():
+        old = pd.read_csv(path, dtype={'code': str})
+        df = pd.concat([old, df], ignore_index=True)
+    df = df.drop_duplicates(keys, keep='last').sort_values(keys)
+    df.to_csv(path, index=False, lineterminator='\n')
+    return len(df)
+
+
+def save(kind, rows):
+    """存一批資料（list[dict]）。回傳寫入筆數。"""
+    if not rows:
+        return 0
+    df = pd.DataFrame(rows)
+    df['code'] = df['code'].astype(str)
+    if kind == 'index':
+        _upsert(DATA / 'index.csv', df, KEYS[kind], COLUMNS[kind])
+        return len(df)
+    for day, part in df.groupby(df['date']):
+        _upsert(_day_path(kind, day), part, KEYS[kind], COLUMNS[kind])
+    if kind == 'prices':
+        names = df[['code', 'name', 'market']].drop_duplicates('code', keep='last')
+        p = DATA / 'stocks.csv'
+        if p.exists():
+            names = pd.concat([pd.read_csv(p, dtype={'code': str}), names]).drop_duplicates('code', keep='last')
+        names.sort_values('code').to_csv(p, index=False, lineterminator='\n')
+    return len(df)
+
+
+def has_date(kind, date):
+    return _day_path(kind, date.isoformat()).exists()
+
+
+def load(kind, codes=None, since=None):
+    """讀出資料成 DataFrame。codes：只要哪些股票；since：'YYYY-MM-DD' 之後。"""
+    if kind == 'index':
+        p = DATA / 'index.csv'
+        df = pd.read_csv(p, dtype={'code': str}) if p.exists() else pd.DataFrame(columns=COLUMNS[kind])
+    else:
+        files = sorted((DATA / kind).glob('*/*.csv'))
+        if since:
+            files = [f for f in files if f.stem >= since]
+        parts = [pd.read_csv(f, dtype={'code': str}) for f in files]
+        df = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=COLUMNS[kind])
+    if codes is not None:
+        df = df[df['code'].isin([str(c) for c in codes])]
+    if since:
+        df = df[df['date'] >= since]
+    return df.sort_values(['code', 'date']).reset_index(drop=True)
+
+
+def stock_names():
+    p = DATA / 'stocks.csv'
+    if not p.exists():
+        return {}
+    df = pd.read_csv(p, dtype={'code': str})
+    return dict(zip(df['code'], df['name']))

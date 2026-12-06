@@ -1,0 +1,103 @@
+"""離線測試：用假的官方回應測解析，用假股價測指標、判讀與報告。執行：python -m pytest -q"""
+
+import datetime as dt
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from twdb import indicators, patterns, report, sources, store
+
+D = dt.date(2026, 12, 1)
+
+TWSE_MI_INDEX = {
+    'stat': 'OK', 'date': '20261201',
+    'tables': [
+        {'title': '價格指數(臺灣證券交易所)', 'fields': ['指數', '收盤指數', '漲跌(+/-)', '漲跌點數', '漲跌百分比(%)', '特殊處理註記'],
+         'data': [['寶島股價指數', '45,000.00', '+', '1', '0.1', ''], ['發行量加權股價指數', '41,540.04', "<p style ='color:red'>+</p>", '420.49', '1.02', '']]},
+        {'title': '每日收盤行情', 'fields': ['證券代號', '證券名稱', '成交股數', '成交筆數', '成交金額', '開盤價', '最高價', '最低價', '收盤價', '漲跌(+/-)', '漲跌價差'],
+         'data': [['6239', '力成', '6,871,856', '5,000', '1,500,000,000', '217.00', '229.50', '214.50', '221.00', '+', '4.50'],
+                  ['0050', '元大台灣50', '229,219,414', '1', '1', '93.00', '95.00', '92.00', '94.50', '+', '1'],
+                  ['030001', '某權證', '1', '1', '1', '1', '1', '1', '1', '+', '0'],
+                  ['1234', '沒成交', '0', '0', '0', '--', '--', '--', '--', ' ', '0']]},
+    ]}
+
+TWSE_T86 = {'stat': 'OK', 'fields': ['證券代號', '證券名稱', '外陸資買進股數(不含外資自營商)', '外陸資賣出股數(不含外資自營商)',
+                                      '外陸資買賣超股數(不含外資自營商)', '外資自營商買進股數', '外資自營商賣出股數', '外資自營商買賣超股數',
+                                      '投信買進股數', '投信賣出股數', '投信買賣超股數', '自營商買賣超股數', '自營商買進股數(自行買賣)',
+                                      '三大法人買賣超股數'],
+            'data': [['6239', '力成', '1', '1', '228,599', '0', '0', '0', '0', '3,000', '-3,000', '121,094', '0', '346,693']]}
+
+TPEX_QUOTES = ('資料日期,代號,名稱,收盤,漲跌,開盤,最高,最低,均價,成交股數\n'
+               '1151201,3105,穩懋,537.00,+48.50,490.00,537.00,489.00,520.00,"27,123,000"\n'
+               '1151201,70001,某權證,1,0,1,1,1,1,1\n')
+TPEX_INSTI = ('資料日期,代號,名稱,外資及陸資買賣超股數,投信買賣超股數,自營商買賣超股數,三大法人買賣超股數\n'
+              '1151201,3105,穩懋,"5,430,000","1,871,000",0,"7,301,000"\n')
+
+
+@pytest.fixture
+def fake_net(monkeypatch):
+    def fake_get(url, params=None, as_text=False, verify=True):
+        if 'MI_INDEX' in url:
+            return TWSE_MI_INDEX
+        if 'T86' in url:
+            return TWSE_T86
+        if 'stk_quote' in url:
+            return TPEX_QUOTES
+        if '3itrade' in url:
+            return TPEX_INSTI
+        raise AssertionError(url)
+    monkeypatch.setattr(sources, '_get', fake_get)
+
+
+def test_twse_parse(fake_net):
+    prices, idx = sources.twse_prices_and_index(D)
+    assert [p['code'] for p in prices] == ['6239', '0050']
+    p = prices[0]
+    assert (p['open'], p['high'], p['low'], p['close'], p['volume']) == (217, 229.5, 214.5, 221, 6871856)
+    assert idx == [{'date': '2026-12-01', 'code': 'TAIEX', 'close': 41540.04}]
+    ins = sources.twse_institutional(D)
+    assert ins[0] == {'date': '2026-12-01', 'code': '6239', 'foreign': 228599, 'trust': -3000, 'dealer': 121094, 'total': 346693}
+
+
+def test_tpex_parse(fake_net):
+    p = sources.tpex_prices(D)
+    assert len(p) == 1 and p[0]['close'] == 537 and p[0]['volume'] == 27123000 and p[0]['market'] == 'TPEx'
+    assert sources.tpex_prices(dt.date(2026, 11, 30)) == []  # 回傳日期不符就丟掉
+    i = sources.tpex_institutional(D)
+    assert i[0]['foreign'] == 5430000 and i[0]['trust'] == 1871000
+
+
+def test_store_roundtrip(tmp_path, monkeypatch, fake_net):
+    monkeypatch.setattr(store, 'DATA', tmp_path)
+    prices, idx = sources.twse_prices_and_index(D)
+    store.save('prices', prices)
+    store.save('prices', prices)  # 重複寫不會重複
+    store.save('index', idx)
+    assert len(store.load('prices')) == 2
+    assert store.has_date('prices', D)
+    assert store.stock_names()['6239'] == '力成'
+    assert (tmp_path / 'prices' / '2026' / '2026-12-01.csv').exists()
+
+
+def fake_prices(n=300, seed=1):
+    rng = np.random.default_rng(seed)
+    c = 100 * np.exp(np.cumsum(rng.normal(0, 0.02, n)))
+    dates = pd.bdate_range('2025-09-01', periods=n).strftime('%Y-%m-%d')
+    o = c * (1 + rng.normal(0, 0.005, n))
+    return pd.DataFrame({'date': dates, 'code': '9999', 'open': o, 'high': np.maximum(o, c) * 1.01,
+                         'low': np.minimum(o, c) * 0.99, 'close': c, 'volume': rng.integers(1e6, 5e6, n)})
+
+
+def test_indicators_and_patterns(tmp_path, monkeypatch):
+    df = indicators.add_indicators(fake_prices())
+    assert df['kd_k'].between(0, 100).all() if df['kd_k'].notna().all() else df['kd_k'].dropna().between(0, 100).all()
+    assert df['rsi6'].dropna().between(0, 100).all()
+    a = patterns.analyze(df)
+    assert a['verdict'] and len(a['checks']) == 10 and a['levels']
+    monkeypatch.setattr(report, 'DOCS', tmp_path)
+    report.stock_page('9999', '測試股', df, a, None)
+    report.index_page([{'code': '9999', 'name': '測試股', 'close': 1.0, 'change_pct': 0.5, 'verdict': 'x',
+                        'alignment': '多排', 'score': 3, 'total': 10}], {}, '2026-12-01', None)
+    assert '測試股' in (tmp_path / 'stocks' / '9999.html').read_text(encoding='utf-8')
+    assert (tmp_path / 'index.html').exists()

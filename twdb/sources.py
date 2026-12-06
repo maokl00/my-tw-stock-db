@@ -1,0 +1,256 @@
+"""從證交所（TWSE）與櫃買中心（TPEx）抓每日公開資料。
+
+全部是官方免費公開資料，不需要任何金鑰。
+每個函式回傳 list[dict]，欄位名稱已統一成英文：
+
+- 行情：date, code, name, market, open, high, low, close, volume（股）
+- 法人：date, code, foreign, trust, dealer, total（股，正數為買超）
+- 指數：date, code, close
+
+非交易日（假日、颱風假）回傳空 list。
+"""
+
+import csv
+import datetime as dt
+import io
+import re
+import time
+
+import requests
+import urllib3
+
+STOCK_CODE = re.compile(r'^[1-9]\d{3}$')   # 一般股票：四碼、不是 0 開頭（排除 ETF、權證）
+ETF_CODE = re.compile(r'^00\d{2,4}[A-Z]?$')  # ETF，例如 0050、00878
+
+HEADERS = {'User-Agent': 'Mozilla/5.0 (my-tw-stock-db; personal research)'}
+TIMEOUT = 60
+PAUSE = 3.5  # 證交所約每 5 秒 3 次就會擋，每次請求間隔 3.5 秒
+
+
+class FetchError(Exception):
+    pass
+
+
+def _session():
+    s = requests.Session()
+    s.headers.update(HEADERS)
+    return s
+
+
+SESSION = _session()
+
+
+def _get(url, params=None, as_text=False, verify=True):
+    last = None
+    for attempt in range(4):
+        try:
+            r = SESSION.get(url, params=params, timeout=TIMEOUT, verify=verify)
+            r.raise_for_status()
+            time.sleep(PAUSE)
+            if as_text:
+                r.encoding = 'utf-8-sig' if r.encoding in (None, 'ISO-8859-1') else r.encoding
+                return r.content.decode('utf-8-sig', errors='replace')
+            return r.json()
+        except requests.exceptions.SSLError as e:
+            # 櫃買中心的憑證鏈在部分新版 Python 會被嚴格檢查擋下；只對 tpex 退回不驗證
+            last = e
+            if 'tpex.org.tw' in url and verify:
+                urllib3.disable_warnings()
+                verify = False
+                continue
+        except Exception as e:  # noqa: BLE001
+            last = e
+        time.sleep(5 * (attempt + 1))
+    raise FetchError(f'{url} 抓取失敗：{last}')
+
+
+def num(s):
+    """'1,234.50' → 1234.5；'--'、'' → None。"""
+    if s is None:
+        return None
+    if isinstance(s, (int, float)):
+        return float(s)
+    s = re.sub(r'<[^>]+>', '', str(s)).replace(',', '').replace('+', '').strip()
+    if s in ('', '--', '---', 'X', '-'):
+        return None
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _find_col(fields, *keywords, exclude=()):
+    """在欄位名稱裡找同時包含所有 keywords 的那一欄，回傳 index。"""
+    for i, f in enumerate(fields):
+        f = re.sub(r'<[^>]+>', '', f)
+        if all(k in f for k in keywords) and not any(x in f for x in exclude):
+            return i
+    return None
+
+
+def _find_start(fields, *prefixes):
+    """找欄位名稱以某個前綴開頭的那一欄（依 prefixes 順序優先）。"""
+    clean = [re.sub(r'<[^>]+>', '', f).strip() for f in fields]
+    for p in prefixes:
+        for i, f in enumerate(clean):
+            if f.startswith(p):
+                return i
+    return None
+
+
+def _tables(js):
+    """證交所 JSON 有兩種格式：新版 tables=[{fields, data}]，舊版 fields1/data1…；統一成 list。"""
+    out = []
+    for t in js.get('tables') or []:
+        if t.get('fields') and t.get('data'):
+            out.append((t.get('title', ''), t['fields'], t['data']))
+    if not out:
+        for k in list(js.keys()):
+            m = re.match(r'^fields(\d*)$', k)
+            if m:
+                d = js.get('data' + m.group(1))
+                if d:
+                    out.append((js.get('subtitle' + m.group(1), ''), js[k], d))
+    return out
+
+
+def _ymd(date):
+    return date.strftime('%Y%m%d')
+
+
+def _roc(date):
+    return f'{date.year - 1911}/{date.month:02d}/{date.day:02d}'
+
+
+# ---------- 上市（證交所） ----------
+
+def twse_prices_and_index(date):
+    """上市股票（含 ETF）每日行情，以及加權指數收盤。回傳 (prices, index_rows)。"""
+    js = _get('https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX',
+              {'date': _ymd(date), 'type': 'ALLBUT0999', 'response': 'json'})
+    if js.get('stat') != 'OK':
+        return [], []
+    prices, index_rows = [], []
+    for title, fields, data in _tables(js):
+        ic, ix = _find_col(fields, '證券代號'), _find_col(fields, '收盤價')
+        if ic is not None and ix is not None:
+            iname = _find_col(fields, '證券名稱')
+            io_, ih, il = _find_col(fields, '開盤價'), _find_col(fields, '最高價'), _find_col(fields, '最低價')
+            iv = _find_col(fields, '成交股數')
+            for row in data:
+                code = str(row[ic]).strip()
+                if not (STOCK_CODE.match(code) or ETF_CODE.match(code)):
+                    continue
+                c = num(row[ix])
+                if c is None:  # 當天沒成交
+                    continue
+                prices.append({'date': date.isoformat(), 'code': code, 'name': str(row[iname]).strip(),
+                               'market': 'TWSE', 'open': num(row[io_]), 'high': num(row[ih]),
+                               'low': num(row[il]), 'close': c, 'volume': int(num(row[iv]) or 0)})
+        ii, iclose = _find_col(fields, '指數'), _find_col(fields, '收盤指數')
+        if ii is not None and iclose is not None:
+            for row in data:
+                if str(row[ii]).strip() == '發行量加權股價指數':
+                    index_rows.append({'date': date.isoformat(), 'code': 'TAIEX', 'close': num(row[iclose])})
+    return prices, index_rows
+
+
+def twse_institutional(date):
+    """上市三大法人買賣超（股）。"""
+    js = _get('https://www.twse.com.tw/rwd/zh/fund/T86',
+              {'date': _ymd(date), 'selectType': 'ALLBUT0999', 'response': 'json'})
+    if js.get('stat') != 'OK':
+        return []
+    out = []
+    for _, fields, data in _tables(js):
+        ic = _find_col(fields, '證券代號')
+        ifr = _find_start(fields, '外陸資買賣超股數', '外資買賣超股數', '外資及陸資買賣超股數')
+        it = _find_start(fields, '投信買賣超股數')
+        idl = _find_start(fields, '自營商買賣超股數')
+        itot = _find_start(fields, '三大法人買賣超股數')
+        if None in (ic, it, itot):
+            continue
+        for row in data:
+            code = str(row[ic]).strip()
+            if not (STOCK_CODE.match(code) or ETF_CODE.match(code)):
+                continue
+            out.append({'date': date.isoformat(), 'code': code,
+                        'foreign': int(num(row[ifr]) or 0) if ifr is not None else None,
+                        'trust': int(num(row[it]) or 0),
+                        'dealer': int(num(row[idl]) or 0) if idl is not None else None,
+                        'total': int(num(row[itot]) or 0)})
+    return out
+
+
+# ---------- 上櫃（櫃買中心） ----------
+
+def _tpex_csv(url, date):
+    text = _get(url + f'&d={_roc(date)}', as_text=True)
+    lines = text.splitlines()
+    # CSV 前面可能有標題列，從含「代號」的那一列開始讀
+    start = next((i for i, l in enumerate(lines) if '代號' in l), None)
+    if start is None:
+        return []
+    rows = list(csv.DictReader(io.StringIO('\n'.join(lines[start:]))))
+    return [{(k or '').strip(): (v or '').strip() for k, v in r.items()} for r in rows if r.get('代號')]
+
+
+def _pick(r, *names):
+    for n in names:
+        if n in r and r[n] != '':
+            return r[n]
+    return None
+
+
+def _row_date(r):
+    d = _pick(r, '資料日期')
+    if not d:
+        return None
+    d = d.replace('/', '')
+    try:
+        return dt.date(int(d[:-4]) + 1911, int(d[-4:-2]), int(d[-2:]))
+    except ValueError:
+        return None
+
+
+def tpex_prices(date):
+    """上櫃股票每日行情。"""
+    rows = _tpex_csv('https://www.tpex.org.tw/web/stock/aftertrading/DAILY_CLOSE_quotes/'
+                     'stk_quote_result.php?l=zh-tw&o=data', date)
+    out = []
+    for r in rows:
+        rd = _row_date(r)
+        if rd and rd != date:  # 櫃買中心沒有那天的資料時會回最新一天，丟掉
+            return []
+        code = r['代號']
+        if not (STOCK_CODE.match(code) or ETF_CODE.match(code)):
+            continue
+        c = num(_pick(r, '收盤'))
+        if c is None:
+            continue
+        out.append({'date': date.isoformat(), 'code': code, 'name': _pick(r, '名稱') or '',
+                    'market': 'TPEx', 'open': num(_pick(r, '開盤')), 'high': num(_pick(r, '最高')),
+                    'low': num(_pick(r, '最低')), 'close': c,
+                    'volume': int(num(_pick(r, '成交股數')) or 0)})
+    return out
+
+
+def tpex_institutional(date):
+    """上櫃三大法人買賣超（股）。"""
+    rows = _tpex_csv('https://www.tpex.org.tw/web/stock/3insti/DAILY_TradE/'
+                     '3itrade_hedge_result.php?l=zh-tw&se=EW&t=D&o=data', date)
+    out = []
+    for r in rows:
+        rd = _row_date(r)
+        if rd and rd != date:
+            return []
+        code = r['代號']
+        if not (STOCK_CODE.match(code) or ETF_CODE.match(code)):
+            continue
+        f = int(num(_pick(r, '外資及陸資買賣超股數', '外資及陸資(不含外資自營商)-買賣超股數')) or 0)
+        t = int(num(_pick(r, '投信買賣超股數', '投信-買賣超股數')) or 0)
+        d = int(num(_pick(r, '自營商買賣超股數', '自營商-買賣超股數', '自營商(合計)-買賣超股數')) or 0)
+        tot = num(_pick(r, '三大法人買賣超股數', '三大法人買賣超股數合計'))
+        out.append({'date': date.isoformat(), 'code': code, 'foreign': f, 'trust': t, 'dealer': d,
+                    'total': int(tot) if tot is not None else f + t + d})
+    return out
