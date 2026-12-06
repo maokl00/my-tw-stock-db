@@ -7,8 +7,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: tw-stock-db
@@ -18,12 +16,9 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           cache: pip
@@ -32,7 +27,7 @@ jobs:
         run: python -u update.py --backfill 5
       - name: 產生分析報告
         run: python -u analyze.py
-      - name: 存回資料（網頁不存進 repo）
+      - name: 存回資料（網頁不存進 main）
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -44,10 +39,10 @@ jobs:
             git pull --rebase
             git push
           fi
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: 發布網站（gh-pages 分支，只留最新一份）
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          path: docs
-      - name: 發布網站
-        id: deploy
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./docs
+          publish_branch: gh-pages
+          force_orphan: true
