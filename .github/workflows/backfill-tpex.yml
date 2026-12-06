@@ -1,0 +1,44 @@
+name: 補上櫃歷史行情
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: '往回補幾個日曆天'
+        default: '400'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tw-stock-db
+  cancel-in-progress: false
+
+jobs:
+  backfill-tpex:
+    runs-on: ubuntu-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: 補上櫃行情
+        run: python -u update.py --backfill ${{ github.event.inputs.days }} --tpex-only
+      - name: 產生分析報告
+        run: python analyze.py || echo '資料還不夠產生報告'
+      - name: 存回 repo
+        if: always()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mkdir -p data docs && touch data/.gitkeep docs/.gitkeep
+          git add data docs
+          if git diff --cached --quiet; then echo '沒有新資料'; else
+            git commit -m "補上櫃歷史行情"
+            git pull --rebase
+            git push
+          fi
