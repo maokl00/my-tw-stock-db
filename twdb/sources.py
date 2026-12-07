@@ -405,8 +405,11 @@ def industries():
             if not STOCK_CODE.match(code):
                 continue
             ind = ind.zfill(2) if ind.isdigit() else ind
+            shares = next((num(v) for k, v in r.items() if '已發行普通股數' in k or k in ('IssueShares', 'ListedShares')), None)
             out.append({'code': code, 'name': name, 'market': market,
-                        'industry': INDUSTRY_NAMES.get(ind, ind or '未分類')})
+                        'industry': INDUSTRY_NAMES.get(ind, ind or '未分類'), 'shares': shares})
+        if isinstance(rows, list) and rows and not any(o['market'] == market for o in out):
+            print(f'  ? {market} 產業別格式看不懂，欄位：{list(rows[0].keys())[:12]}')
     return out
 
 

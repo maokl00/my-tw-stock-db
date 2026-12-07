@@ -113,7 +113,8 @@ def save_industries(rows):
 
 def load_industries():
     p = DATA / 'industries.csv'
-    return pd.read_csv(p, dtype={'code': str}) if p.exists() else pd.DataFrame(columns=['code', 'name', 'market', 'industry'])
+    return (pd.read_csv(p, dtype={'code': str}) if p.exists()
+            else pd.DataFrame(columns=['code', 'name', 'market', 'industry', 'shares']))
 
 
 def _us_path(symbol):

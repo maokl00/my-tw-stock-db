@@ -18,6 +18,7 @@ import pandas as pd
 from twdb import store
 from twdb.adjust import adjust_prices
 from twdb.features import build_panel
+from twdb.heatmap import heatmap_svg
 from twdb.patterns import analyze
 from twdb.plan import make_plan
 from twdb import backtest
@@ -69,6 +70,35 @@ def market_summary():
     return {'weak': bool(close < ma60), 'close': close, 'change_pct': round((close / prev - 1) * 100, 2), 'ma20': ma20, 'ma60': ma60, 'text': text}
 
 
+def heat_section(panel, industries, names, data_date):
+    """熱力圖區塊：方塊大小用市值（有發行股數時），否則用近 20 日平均成交金額。"""
+    ind = dict(zip(industries['code'], industries['industry'])) if not industries.empty else {}
+    shares = {}
+    if 'shares' in industries:
+        shares = {c: v for c, v in zip(industries['code'], industries['shares']) if v == v and v}
+    items = []
+    for code, df in panel.items():
+        if not STOCK.match(code) or df['date'].iat[-1] != data_date or len(df) < 21:
+            continue
+        t = df.iloc[-1]
+        pct = (t['close'] / df['close'].iat[-2] - 1) * 100
+        items.append({'code': code, 'name': names.get(code, code), 'industry': ind.get(code, '未分類'), 'pct': float(pct),
+                      'cap': float(t['raw_close'] * shares[code]) if code in shares else None,
+                      'turn': float((df['raw_close'] * df['volume']).tail(20).mean())})
+    use_cap = items and sum(i['cap'] is not None for i in items) >= 0.8 * len(items)
+    for i in items:
+        i['size'] = (i['cap'] or 0) if use_cap else i['turn']
+    up = sum(i['pct'] > 0 for i in items)
+    down = sum(i['pct'] < 0 for i in items)
+    svg = heatmap_svg(items)
+    if not svg:
+        return ''
+    return (f'<h2 id="heatmap">{data_date} 個股漲跌熱力圖</h2>'
+            f'<p class="muted">紅漲綠跌（越深漲跌越大，±7% 以上最深）；方塊大小＝{"市值" if use_cap else "近 20 日平均成交金額"}；'
+            f'依產業分區，產業名稱後是加權平均漲跌。上漲 {up} 檔、下跌 {down} 檔。點方塊看個股分析，滑鼠停在方塊上看數字；手機可左右滑動。</p>'
+            f'<div class="wrap">{svg}</div>')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('codes', nargs='*')
@@ -100,7 +130,7 @@ def main():
     industries = store.load_industries()
     ind_map = dict(zip(industries['code'], industries['industry'])) if not industries.empty else {}
     ind_tbl, ind_stocks = industry_strength(panel, industries, chip_all, data_date)
-    industry_page(ind_tbl, ind_stocks, names, data_date)
+    industry_page(ind_tbl, ind_stocks, names, data_date, heat_section(panel, industries, names, data_date))
     ind_info = {r.industry: r for r in ind_tbl.itertuples()} if not ind_tbl.empty else {}
     peer_map = load_map()
 

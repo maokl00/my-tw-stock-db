@@ -282,7 +282,7 @@ def index_page(rows, screen, data_date, market):
 <p class="muted">資料截至 {data_date} · 更新時間 {dt.datetime.now(dt.timezone(dt.timedelta(hours=8))):%Y-%m-%d %H:%M}（台北）</p>
 {mk}
 <h2>自選股</h2><div class="wrap"><table><tr><th>股票（點名稱看分析）</th><th>收盤</th><th>漲跌</th><th>白話建議／判讀</th><th>均線排列</th><th>RS</th><th>檢查表</th></tr>{trs}</table></div>
-<p class="muted">要加股票：編輯 repo 裡的 watchlist.txt。　<a href="industry.html">→ 產業強弱排行</a>　<a href="backtest.html">→ 回測報告</a></p>
+<p class="muted">要加股票：編輯 repo 裡的 watchlist.txt。　<a href="industry.html">→ 產業強弱排行與熱力圖</a>　<a href="backtest.html">→ 回測報告</a></p>
 <h2>全市場篩選</h2>
 {scr('強勢股：四線多排＋RS≥80＋ADX≥25＋週線多頭', screen.get('strong', []), '多個角度同時確認的多頭股，依 RS 排序。RS＝近 3～6 個月漲幅贏過多少比例的股票（1～99）。')}
 {scr('四線多排、站上月線', screen.get('bull', []), '5>10>20>60 日均線、收盤在月線上、20 日均量 1,000 張以上，依量排序。')}
@@ -352,10 +352,11 @@ def backtest_page(r, names):
     (DOCS / 'backtest.html').write_text(_page('回測報告', body), encoding='utf-8')
 
 
-def industry_page(ind, stocks, names, data_date):
+def industry_page(ind, stocks, names, data_date, heat=''):
     """產業強弱排行頁 docs/industry.html。"""
     if ind is None or ind.empty:
-        body = '<p class="muted"><a href="index.html">← 回總覽</a></p><h1>產業強弱排行</h1><p>還沒有產業分類資料（下一次每日更新會抓）。</p>'
+        body = ('<p class="muted"><a href="index.html">← 回總覽</a></p><h1>產業強弱排行</h1>'
+                '<p>還沒有產業分類資料（下一次每日更新會抓）。</p>' + heat)
     else:
         from .industry import industry_label
         rows = ''.join(
@@ -384,5 +385,6 @@ def industry_page(ind, stocks, names, data_date):
 <div class="wrap"><table><tr><th>排名</th><th>產業</th><th>強弱</th><th>檔數</th><th>平均 RS</th><th>站上月線</th><th>四線多排</th>
 <th>5 日漲跌</th><th>20 日漲跌</th><th>法人 5 日(張)</th></tr>{rows}</table></div>
 <p class="muted">強弱分數＝平均 RS、站上月線比例、20 日漲跌三項排名的平均。漲跌為產業內中位數。點產業名稱看成分股。</p>
+{heat}
 <h2>各產業成分股</h2>{detail}"""
     (DOCS / 'industry.html').write_text(_page('產業強弱排行', body), encoding='utf-8')
