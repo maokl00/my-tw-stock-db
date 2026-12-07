@@ -170,6 +170,7 @@ code,name,market
 00789B,復華公司債A3,TPEx
 00791B,復華信用債1-5,TPEx
 00792B,群益A級公司債,TPEx
+00793B,群益AAA-A醫療債,TPEx
 00795B,中信美國公債20年,TPEx
 00799B,國泰A級醫療債,TPEx
 00830,國泰費城半導體,TWSE
@@ -181,6 +182,7 @@ code,name,market
 00844B,台新15年IG金融債,TPEx
 00845B,富邦新興投等債,TPEx
 00846B,富邦歐洲銀行債,TPEx
+00847B,中信美國市政債,TPEx
 00848B,中信新興亞洲債,TPEx
 00849B,中信EM主權債0-5,TPEx
 00850,元大臺灣ESG永續,TWSE
@@ -198,12 +200,14 @@ code,name,market
 00864B,中信美國公債0-1,TPEx
 00865B,國泰US短期公債,TWSE
 00867B,台新A-BBB電信債,TPEx
+00870B,元大15年EM主權債,TPEx
 00875,國泰網路資安,TWSE
 00876,元大全球5G,TWSE
 00877,復華中國5G,TPEx
 00878,國泰永續高股息,TWSE
 00881,國泰台灣科技龍頭,TWSE
 00882,中信中國高股息,TWSE
+00883B,中信ESG投資級債,TPEx
 00884B,中信低碳新興債,TPEx
 00885,富邦越南,TWSE
 00886,永豐美國科技,TPEx
@@ -630,12 +634,14 @@ code,name,market
 2061,風青,TPEx
 2062,橋椿,TWSE
 2063,世鎧,TPEx
+2064,晉椿,TPEx
 2065,世豐,TPEx
 2066,世德,TPEx
 2067,嘉鋼,TPEx
 2069,運錩,TWSE
 2070,精湛,TPEx
 2072,世紀能源,TWSE
+2073,雄順,TPEx
 2101,南港,TWSE
 2102,泰豐,TWSE
 2103,台橡,TWSE
@@ -659,6 +665,7 @@ code,name,market
 2230,泰茂,TPEx
 2231,為升,TWSE
 2233,宇隆,TWSE
+2235,謚源,TPEx
 2236,百達-KY,TWSE
 2237,華德動能-創,TWSE
 2239,英利-KY,TWSE
@@ -943,6 +950,8 @@ code,name,market
 2941,米斯特,TPEx
 2945,三商家購,TWSE
 2947,振宇五金,TPEx
+2948,寶陞,TPEx
+2949,欣新網,TPEx
 3002,歐格,TWSE
 3003,健和興,TWSE
 3004,豐達科,TWSE
@@ -997,12 +1006,15 @@ code,name,market
 3059,華晶科,TWSE
 3060,銘異,TWSE
 3062,建漢,TWSE
+3064,泰偉,TPEx
 3066,李洲,TPEx
+3067,全域,TPEx
 3071,協禧,TPEx
 3073,天方能源,TPEx
 3078,僑威,TPEx
 3081,聯亞,TPEx
 3083,網龍,TPEx
+3085,新零售,TPEx
 3086,華義*,TPEx
 3088,艾訊,TPEx
 3090,日電貿,TWSE
@@ -1116,6 +1128,7 @@ code,name,market
 3413,京鼎,TWSE
 3416,融程電,TWSE
 3419,譁裕,TWSE
+3426,台興,TPEx
 3430,奇鈦科,TPEx
 3432,台端,TWSE
 3434,哲固,TPEx
@@ -1209,6 +1222,7 @@ code,name,market
 3629,地心引力,TPEx
 3630,新鉅科,TPEx
 3631,晟楠,TPEx
+3632,研勤,TPEx
 3645,達邁,TWSE
 3646,艾恩特,TPEx
 3652,精聯,TWSE
@@ -1269,6 +1283,7 @@ code,name,market
 4127,天良,TPEx
 4128,中天,TPEx
 4129,聯合,TPEx
+4130,健亞,TPEx
 4131,浩泰,TPEx
 4133,亞諾法,TWSE
 4137,麗豐-KY,TWSE
@@ -1278,6 +1293,7 @@ code,name,market
 4147,中裕,TPEx
 4148,全宇生技-KY,TWSE
 4153,鈺緯,TPEx
+4154,樂威科-KY,TPEx
 4155,訊映,TWSE
 4157,太景*-KY,TPEx
 4160,訊聯基因,TPEx
@@ -1303,6 +1319,8 @@ code,name,market
 4205,中華食,TPEx
 4207,環泰,TPEx
 4303,信立,TPEx
+4304,勝昱,TPEx
+4305,世坤,TPEx
 4306,炎洲,TWSE
 4401,東隆興,TPEx
 4402,郡都開發,TPEx
@@ -1369,6 +1387,7 @@ code,name,market
 4581,光隆精密-KY,TWSE
 4582,聚恆-創,TWSE
 4583,台灣精銳,TWSE
+4584,君帆,TPEx
 4585,達明,TWSE
 4588,玖鼎電力,TWSE
 4590,富田-創,TWSE
@@ -1407,6 +1426,7 @@ code,name,market
 4770,上品,TWSE
 4771,望隼,TWSE
 4772,台特化,TPEx
+4804,大略-KY,TPEx
 4806,桂田文創,TPEx
 4807,日成-KY,TWSE
 4903,聯光通,TPEx
@@ -1453,6 +1473,7 @@ code,name,market
 4976,佳凌,TWSE
 4977,眾達-KY,TWSE
 4979,華星光,TPEx
+4987,科誠,TPEx
 4989,榮科,TWSE
 4991,環宇-KY,TPEx
 4994,傳奇,TWSE
@@ -1468,6 +1489,7 @@ code,name,market
 5201,凱衛,TPEx
 5202,力新,TPEx
 5203,訊連,TWSE
+5205,中茂,TPEx
 5206,坤悅,TPEx
 5209,新鼎,TPEx
 5210,寶碩,TPEx
@@ -1483,7 +1505,7 @@ code,name,market
 5228,鈺鎧,TPEx
 5230,雷笛克光學,TPEx
 5234,達興材料,TWSE
-5236,凌陽創新,TWSE
+5236,凌陽創新,TPEx
 5243,乙盛-KY,TWSE
 5244,弘凱,TWSE
 5245,智晶,TPEx
@@ -1493,6 +1515,7 @@ code,name,market
 5269,祥碩,TWSE
 5272,笙科,TPEx
 5274,信驊,TPEx
+5276,達輝-KY,TPEx
 5278,尚凡*,TPEx
 5283,禾聯碩,TWSE
 5284,jpp-KY,TWSE
@@ -1516,6 +1539,7 @@ code,name,market
 5328,華容,TPEx
 5340,建榮,TPEx
 5344,立衛,TPEx
+5345,馥鴻,TPEx
 5347,世界,TPEx
 5348,正能量智能,TPEx
 5351,鈺創,TPEx
@@ -1523,6 +1547,7 @@ code,name,market
 5355,佳總,TPEx
 5356,協益,TPEx
 5364,力麗店,TPEx
+5371,中光電,TPEx
 5381,光譜,TPEx
 5386,青雲,TPEx
 5388,中磊,TWSE
@@ -1580,13 +1605,16 @@ code,name,market
 5538,東明-KY,TWSE
 5543,桓鼎-KY,TPEx
 5546,永固-KY,TWSE
+5547,久舜,TPEx
 5548,安倉,TPEx
+5601,台聯櫃,TPEx
 5603,陸海,TPEx
 5604,中連,TPEx
 5607,遠雄港,TWSE
 5608,四維航,TWSE
 5609,中菲行,TPEx
 5701,劍湖山,TPEx
+5703,亞都,TPEx
 5704,老爺知,TPEx
 5706,鳳凰,TWSE
 5864,致和證,TPEx
@@ -1687,6 +1715,7 @@ code,name,market
 6195,詩肯,TPEx
 6196,帆宣,TWSE
 6197,佳必琪,TWSE
+6198,瑞築,TPEx
 6199,天品,TPEx
 6201,亞弘電,TWSE
 6202,盛群,TWSE
@@ -1698,6 +1727,7 @@ code,name,market
 6208,日揚,TPEx
 6209,今國光,TWSE
 6210,慶生,TPEx
+6212,理銘,TPEx
 6213,聯茂,TWSE
 6214,精誠,TWSE
 6215,和椿,TWSE
@@ -1853,6 +1883,7 @@ code,name,market
 6592,和潤企業,TWSE
 6593,台灣銘板,TPEx
 6596,寬宏藝術,TPEx
+6597,立誠,TPEx
 6598,ABC-KY,TWSE
 6603,富強鑫,TPEx
 6604,儒億,TPEx
@@ -1917,6 +1948,7 @@ code,name,market
 6725,矽科宏晟,TPEx
 6727,亞泰金屬,TPEx
 6728,上洋,TPEx
+6730,常廣,TPEx
 6732,昇佳電子,TPEx
 6733,博晟生醫,TPEx
 6735,美達科技,TPEx
@@ -1924,6 +1956,7 @@ code,name,market
 6741,91APP*-KY,TPEx
 6742,澤米,TWSE
 6743,安普新,TWSE
+6747,亨泰光,TPEx
 6751,智聯服務,TPEx
 6752,叡揚,TPEx
 6753,龍德造船,TWSE
@@ -1931,6 +1964,7 @@ code,name,market
 6756,威鋒電子,TWSE
 6757,台灣虎航,TWSE
 6761,穩得,TPEx
+6762,達亞,TPEx
 6763,綠界科技*,TPEx
 6767,台微醫,TPEx
 6768,志強-KY,TWSE
@@ -1970,6 +2004,7 @@ code,name,market
 6846,綠茵,TPEx
 6854,錼創科技-KY創,TWSE
 6855,數泓科,TPEx
+6856,鑫傳,TPEx
 6859,伯特光,TPEx
 6861,睿生光電,TWSE
 6862,三集瑞-KY,TWSE
@@ -2048,6 +2083,7 @@ code,name,market
 7584,樂意,TPEx
 7610,聯友金屬-創,TWSE
 7631,聚賢研發-創,TWSE
+7642,昶瑞機電,TPEx
 7689,大鵬科CLMX,TWSE
 7703,銳澤,TPEx
 7704,明遠精密,TPEx
@@ -2079,12 +2115,14 @@ code,name,market
 7749,意騰-KY,TWSE
 7750,新代,TWSE
 7751,竑騰,TPEx
+7753,星亞,TPEx
 7757,金色三麥,TPEx
 7760,享溫馨,TWSE
 7765,中華資安,TWSE
 7767,仁大資訊,TPEx
 7768,頌勝科技,TWSE
 7769,鴻勁,TWSE
+7770,君曜,TPEx
 7772,耀穎,TPEx
 7777,能率亞洲,TPEx
 7780,大研生醫*,TWSE
@@ -2114,6 +2152,7 @@ code,name,market
 7828,創新服務,TPEx
 7835,永悅健康-創,TWSE
 7839,達人網,TPEx
+7842,天能綠電,TPEx
 7848,騏億鑫,TPEx
 7855,和運租車,TWSE
 7856,漢測,TPEx
@@ -2157,6 +2196,7 @@ code,name,market
 8080,泰霖,TPEx
 8081,致新,TWSE
 8083,瑞穎,TPEx
+8084,巨虹,TPEx
 8085,福華,TPEx
 8086,宏捷科,TPEx
 8087,麗升能源,TPEx
@@ -2169,6 +2209,7 @@ code,name,market
 8097,常珵,TPEx
 8099,大世科,TPEx
 8101,華冠,TWSE
+8102,傑霖科技,TPEx
 8103,瀚荃,TWSE
 8104,錸寶,TWSE
 8105,凌巨,TWSE
@@ -2188,6 +2229,7 @@ code,name,market
 8171,天宇,TPEx
 8176,智捷,TPEx
 8182,加高,TPEx
+8183,精星,TPEx
 8201,無敵,TWSE
 8210,勤誠,TWSE
 8213,志超,TWSE
@@ -2208,6 +2250,7 @@ code,name,market
 8291,尚茂,TPEx
 8299,群聯,TPEx
 8341,日友,TWSE
+8342,益張,TPEx
 8349,恒耀,TPEx
 8354,冠好,TPEx
 8358,金居,TPEx
@@ -2262,14 +2305,16 @@ code,name,market
 8499,鼎炫-KY,TWSE
 8905,裕國,TPEx
 8906,花王,TPEx
-8908,欣雄,TWSE
+8908,欣雄,TPEx
 8916,光隆,TPEx
+8917,欣泰,TPEx
 8921,沈氏,TPEx
 8923,時報,TPEx
 8924,大田,TPEx
 8926,台汽電,TWSE
 8927,北基,TPEx
 8928,鉅明,TPEx
+8929,富堡,TPEx
 8930,青鋼,TPEx
 8931,大汽電,TPEx
 8932,智通*,TPEx
