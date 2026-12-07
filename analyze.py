@@ -94,7 +94,7 @@ def heat_section(panel, industries, names, data_date):
     if not svg:
         return ''
     return (f'<h2 id="heatmap">{data_date} 個股漲跌熱力圖</h2>'
-            f'<p class="muted">紅漲綠跌（越深漲跌越大，±7% 以上最深）；方塊大小＝{"市值" if use_cap else "近 20 日平均成交金額"}；'
+            f'<p class="muted">紅漲綠跌：漲越多紅色越深、跌越多綠色越深，±7% 以上最深；灰色為平盤；方塊大小＝{"市值" if use_cap else "近 20 日平均成交金額"}；'
             f'依產業分區，產業名稱後是加權平均漲跌。上漲 {up} 檔、下跌 {down} 檔。點方塊看個股分析，滑鼠停在方塊上看數字；手機可左右滑動。</p>'
             f'<div class="wrap">{svg}</div>')
 

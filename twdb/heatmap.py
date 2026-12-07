@@ -55,14 +55,19 @@ def squarify(values, x, y, w, h):
 
 
 def _color(pct):
-    """台股慣例：紅漲綠跌；±7% 以上最深。"""
+    """台股慣例：紅漲綠跌；漲越多紅越深、跌越多綠越深，±7% 以上最深。平盤為灰色。"""
     if pct is None:
         return '#4b5563'
-    t = max(-1.0, min(1.0, pct / 7.0))
-    base = (60, 64, 72)
-    end = (214, 40, 40) if t > 0 else (34, 160, 70)
-    a = abs(t) ** 0.7
-    return '#%02x%02x%02x' % tuple(round(b + (e - b) * a) for b, e in zip(base, end))
+    if abs(pct) < 0.005:
+        return '#9ca3af'
+    a = min(abs(pct) / 7.0, 1.0) ** 0.8
+    light, deep = ((255, 205, 205), (140, 0, 0)) if pct > 0 else ((200, 238, 208), (0, 90, 35))
+    return '#%02x%02x%02x' % tuple(round(l + (d - l) * a) for l, d in zip(light, deep))
+
+
+def _text_color(fill):
+    r, g, b = (int(fill[i:i + 2], 16) for i in (1, 3, 5))
+    return '#111' if 0.299 * r + 0.587 * g + 0.114 * b > 150 else '#fff'
 
 
 def heatmap_svg(stocks, link_prefix='stocks/'):
@@ -102,16 +107,18 @@ def heatmap_svg(stocks, link_prefix='stocks/'):
                 continue
             pct = s['pct']
             tip = f'{s["name"]}（{s["code"]}）{pct:+.2f}%' if s['code'] and pct is not None else s['name']
+            fill = _color(pct)
+            tc = _text_color(fill)
             body = (f'<rect x="{sx + .5:.1f}" y="{sy + .5:.1f}" width="{max(sw - 1, .5):.1f}" height="{max(sh - 1, .5):.1f}" '
-                    f'fill="{_color(pct)}"><title>{e(tip)}</title></rect>')
+                    f'fill="{fill}"><title>{e(tip)}</title></rect>')
             name = s['name'] if s['code'] else s['name']
             fs = min(sh / 2.6, sw / max(len(name) * 1.05, 3), 26)
             if fs >= 6:
                 cx, cy = sx + sw / 2, sy + sh / 2
-                body += (f'<text x="{cx:.1f}" y="{cy - fs * 0.15:.1f}" font-size="{fs:.1f}" fill="#fff" '
+                body += (f'<text x="{cx:.1f}" y="{cy - fs * 0.15:.1f}" font-size="{fs:.1f}" fill="{tc}" '
                          f'text-anchor="middle" font-weight="700" pointer-events="none">{e(name)}</text>')
                 if pct is not None:
-                    body += (f'<text x="{cx:.1f}" y="{cy + fs * 0.95:.1f}" font-size="{fs * 0.75:.1f}" fill="#fff" '
+                    body += (f'<text x="{cx:.1f}" y="{cy + fs * 0.95:.1f}" font-size="{fs * 0.75:.1f}" fill="{tc}" '
                              f'text-anchor="middle" pointer-events="none">{pct:+.2f}%</text>')
             if s['code']:
                 body = f'<a href="{link_prefix}{e(s["code"])}.html">{body}</a>'
