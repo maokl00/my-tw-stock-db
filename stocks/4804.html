@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>大略-KY（4804）技術分析</title><style>
+:root{--fg:#1f2328;--muted:#656d76;--bg:#fff;--panel:#f6f8fa;--line:#d0d7de;--up:#cf222e;--down:#1a7f37;--warn:#bf8700}
+@media (prefers-color-scheme:dark){:root{--fg:#e6edf3;--muted:#8d96a0;--bg:#0d1117;--panel:#161b22;--line:#30363d;--up:#f85149;--down:#3fb950;--warn:#d29922}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:32px 0 6px}
+.muted{color:var(--muted);font-size:13px}.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--warn)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card .k{font-size:13px;color:var(--muted)}.card .v{font-size:24px;font-variant-numeric:tabular-nums}
+.verdict{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:12px 16px;margin-top:16px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600}td.n{text-align:right}
+.wrap{overflow-x:auto}a{color:inherit}.chart{width:100%;height:520px}.chart.s{height:320px}
+.pass{color:var(--down)}.fail{color:var(--up)}
+.plan{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:16px;background:var(--panel)}
+.badge{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;font-size:17px;color:#fff}
+.badge.ok{background:var(--down)}.badge.warn{background:var(--warn)}.badge.bad{background:var(--up)}
+.plan table td:first-child{white-space:nowrap;color:var(--muted);width:9em}.plan table td{border-bottom:1px dashed var(--line)}
+
+.search{position:relative;margin:14px 0 4px;max-width:520px}
+.search input{width:100%;font:inherit;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+.search ul{position:absolute;z-index:5;left:0;right:0;margin:4px 0 0;padding:4px 0;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12);max-height:360px;overflow:auto}
+.search li a{display:block;padding:8px 14px;text-decoration:none}
+.search li a:hover,.search li a.on{background:var(--panel)}
+.search li .m{color:var(--muted);font-size:13px;margin-left:6px}
+</style><script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script></head><body><main>
+<p class="muted"><a href="../index.html">← 回總覽</a></p>
+<div class="search" role="search">
+<input id="q" type="search" placeholder="輸入股票代號或名稱，例如 2330、力成" autocomplete="off" aria-label="搜尋股票">
+<ul id="qr" hidden></ul></div>
+<script>
+(function(){
+  const P = '../', box = document.getElementById('q'), ul = document.getElementById('qr');
+  let list = [], sel = 0, hits = [];
+  fetch(P + 'stocks-list.json').then(r => r.json()).then(d => { list = d; }).catch(() => {});
+  const go = (h) => { location.href = P + 'stocks/' + h[0] + '.html'; };
+  function draw() {
+    const q = box.value.trim().toLowerCase();
+    if (!q) { ul.hidden = true; return; }
+    hits = list.filter(s => s[0].startsWith(q) || s[1].toLowerCase().includes(q))
+               .sort((a, b) => (b[0].startsWith(q) - a[0].startsWith(q)) || (b[1].toLowerCase().startsWith(q) - a[1].toLowerCase().startsWith(q)) || a[0].localeCompare(b[0])).slice(0, 12);
+    ul.replaceChildren(...(hits.length ? hits.map((h, i) => {
+      const li = document.createElement('li'), a = document.createElement('a');
+      a.href = P + 'stocks/' + h[0] + '.html'; if (i === sel) a.className = 'on';
+      a.textContent = h[1] + '（' + h[0] + '）';
+      const m = document.createElement('span'); m.className = 'm'; m.textContent = h[2]; a.appendChild(m);
+      li.appendChild(a); return li; }) : [Object.assign(document.createElement('li'), {textContent: '　找不到（只有資料滿 70 個交易日的股票才有分析頁）'})]));
+    ul.hidden = false;
+  }
+  box.addEventListener('input', () => { sel = 0; draw(); });
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); draw(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); draw(); e.preventDefault(); }
+    else if (e.key === 'Enter' && hits[sel]) go(hits[sel]);
+    else if (e.key === 'Escape') ul.hidden = true;
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.search')) ul.hidden = true; });
+})();
+</script>
+<h1>大略-KY（4804）</h1>
+<p class="muted">資料截至 2026-04-13 · 技術面型態學分析</p>
+<div class="plan"><div><span class="badge bad">不適合買進</span></div><p style="margin:10px 0 6px">頭頭低、底底低，股價又在月線下，屬於下跌趨勢，買進等於接刀。</p><table><tr><td>買進區間</td><td>暫不設定。要等帶量站上 5.88 元（季線）、月線翻揚後再重新評估</td></tr><tr><td>資金比例</td><td>0%，先不要買</td></tr><tr><td>停損（賣出離場）</td><td>—</td></tr><tr><td>目標價（獲利了結）</td><td>4.65 元（前波低點，跌破後變壓力）；4.97 元（前波低點，跌破後變壓力）</td></tr><tr><td>已經持有的人</td><td>趁反彈到 4.65 元附近減碼；跌破近期低點出場。</td></tr><tr><td>產業與美股</td><td>美股同業偏空，順風不足，進場要更保守。</td></tr></table><p style="margin:10px 0 0"><b>接下來觀察</b></p><ul style="margin:4px 0"><li>能不能站回月線 5.05 元</li><li>能不能站上季線 5.88 元</li><li>週線能不能翻多（週收盤站上上揚的 10 週線）</li></ul><p class="muted" style="margin:6px 0 0">以上依型態學規則自動推算，不是預測，也不構成投資建議。</p></div>
+<h2>技術面判讀</h2>
+<div class="verdict"><b>空頭</b>：頭頭低（6.9→6.59）、底底低（4.97→4.65）
+<ul><li>頭頭低、底底低，股價在月線下：不攤平、不接刀。</li><li>等出現底底高（例如 N 字底）且站回月線，再重新評估。</li><li>已有持股：趨勢停損原則是「頭部走低就出場」。</li><li>ADX 26：趨勢明確，順勢操作的訊號可信度較高。</li></ul></div>
+<div class="cards"><div class="card"><div class="k">收盤</div><div class="v">3.27</div><div class="muted">較前一日 <span class="down">-9.92%</span></div></div><div class="card"><div class="k">距期間最高</div><div class="v">-62.9%</div><div class="muted">最高 8.82（2025-11-06）</div></div><div class="card"><div class="k">月線／季線</div><div class="v">5.05 / 5.88</div><div class="muted">月線 5 日變化 <span class="down">-0.3</span></div></div><div class="card"><div class="k">KD</div><div class="v">9.2 / 24.1</div><div class="muted">RSI6 11.4</div></div><div class="card"><div class="k">成交量（張）</div><div class="v">457</div><div class="muted">前 5 日均量的 0.92 倍</div></div><div class="card"><div class="k">相對強弱 RS</div><div class="v">—</div><div class="muted">ADX 25.7</div></div><div class="card"><div class="k">檢查表</div><div class="v">0 / 13</div><div class="muted">符合的條件數</div></div></div>
+<h2>日 K（近一年，還原權值）</h2><p class="muted">紅 K 漲、綠 K 跌；橘線月線、灰線季線；虛線為關鍵價位。過去的價格已依除權息、減資調整，所以會比當時的實際成交價低一些。</p>
+<div id="k" class="chart"></div>
+<h2>美股同業</h2><p>美股同業近期偏空（0 檔多頭、2 檔空頭）；不過連動程度都不高，美股對這檔的短線影響有限。</p><div class="wrap"><table><tr><th>美股</th><th>收盤（美元）</th><th>前一交易日</th><th>20 日</th><th>趨勢</th><th>跟這檔的連動</th></tr><tr><td>標普500指數（^GSPC）</td><td class="n">7,066.17</td><td class="n"><span class="up">+0.28%</span></td><td class="n"><span class="down">-6.9%</span></td><td class="down">空頭</td><td>幾乎不連動（-0.19）</td></tr><tr><td>那斯達克指數（^IXIC）</td><td class="n">23,587.96</td><td class="n"><span class="up">+1.09%</span></td><td class="n"><span class="down">-7%</span></td><td class="down">空頭</td><td>幾乎不連動（-0.19）</td></tr></table></div><p class="muted">連動＝近 120 個交易日，美股前一晚漲跌和這檔隔天漲跌的相關係數（0～1 越高越同步）。對照表可以在 repo 的 us_peers.csv 修改。</p>
+<h2>N 字底</h2><p>近 40 個交易日沒有成立的 N 字底。</p>
+<h2>支撐與壓力</h2><div class="wrap"><table><tr><th>價位</th><th>價格</th><th>日期</th><th>角色</th></tr><tr><td>期間最高</td><td class="n">8.82</td><td>2025-11-06</td><td class="up">壓力</td></tr><tr><td>波段高點</td><td class="n">8.5</td><td>2026-01-05</td><td class="up">壓力</td></tr><tr><td>波段高點</td><td class="n">6.9</td><td>2026-01-26</td><td class="up">壓力</td></tr><tr><td>波段高點</td><td class="n">6.59</td><td>2026-03-31</td><td class="up">壓力</td></tr><tr><td>季線</td><td class="n">5.88</td><td>2026-04-13</td><td class="up">壓力</td></tr><tr><td>波段低點</td><td class="n">5.84</td><td>2026-02-26</td><td class="up">壓力</td></tr><tr><td>月線</td><td class="n">5.05</td><td>2026-04-13</td><td class="up">壓力</td></tr><tr><td>波段低點</td><td class="n">4.97</td><td>2026-03-10</td><td class="up">壓力</td></tr><tr><td>波段低點</td><td class="n">4.65</td><td>2026-03-20</td><td class="up">壓力</td></tr></table></div>
+<h2>型態學檢查表</h2><div class="wrap"><table><tr><th>條件</th><th>數字</th><th>結果</th></tr><tr><td>收盤站上月線</td><td>收盤 3.27／月線 5.05</td><td class="fail">不符合</td></tr><tr><td>月線上揚</td><td>月線 5 日變化 -0.3</td><td class="fail">不符合</td></tr><tr><td>站上季線</td><td>收盤 3.27／季線 5.88</td><td class="fail">不符合</td></tr><tr><td>季線上揚</td><td>季線 5 日變化 -0.3</td><td class="fail">不符合</td></tr><tr><td>四線多排（5&gt;10&gt;20&gt;60）</td><td>均線排列：空排</td><td class="fail">不符合</td></tr><tr><td>波段頭頭高、底底高</td><td>頭頭低（6.9→6.59）、底底低（4.97→4.65）</td><td class="fail">不符合</td></tr><tr><td>短線 N 字底（底底高）</td><td>近期沒有 N 字底</td><td class="fail">不符合</td></tr><tr><td>KD 黃金交叉（K&gt;D）</td><td>K 9.2／D 24.1</td><td class="fail">不符合</td></tr><tr><td>MACD 柱狀體為正</td><td>柱狀體 -0.2</td><td class="fail">不符合</td></tr><tr><td>帶量（≥ 前 5 日均量 1.5 倍）</td><td>量比 0.92 倍</td><td class="fail">不符合</td></tr><tr><td>相對強弱 RS ≥ 80（贏過八成股票）</td><td>RS：資料不足（需 126 個交易日）</td><td class="fail">不符合</td></tr><tr><td>ADX ≥ 25 且多方主導（+DI &gt; −DI）</td><td>ADX 25.7、+DI 23.3、−DI 61.2</td><td class="fail">不符合</td></tr><tr><td>週線多頭（週收盤在 10 週線上、10 週線上揚）</td><td>上週收 3.63／10 週線 5.56</td><td class="fail">不符合</td></tr></table></div>
+<h2>KD 與 MACD（近 60 日）</h2><div id="ind" class="chart s"></div>
+<h2>近 10 日三大法人</h2><p class="muted">沒有法人資料。</p>
+<script>
+const D = {"s": {"open": [7.5, 7.79, 7.45, 8.15, 7.95, 8.25, 8.1, 7.3, 7.9, 7.8, 7.8, 7.77, 7.13, 6.99, 7.55, 7.06, 7.69, 7.0, 7.1, 7.0, 7.5, 7.28, 7.99, 7.39, 7.4, 7.4, 7.98, 7.53, 7.54, 7.53, 7.51, 7.55, 7.56, 7.51, 7.01, 7.02, 7.0, 7.4, 7.5, 8.0, 8.5, 7.2, 7.3, 7.21, 7.08, 7.0, 7.0, 6.8, 6.8, 6.85, 6.12, 6.12, 6.72, 6.3, 6.45, 6.9, 6.2, 6.36, 6.27, 6.47, 6.45, 6.45, 6.26, 6.45, 6.2, 6.05, 6.07, 6.0, 5.89, 5.92, 6.33, 6.02, 5.88, 6.0, 5.9, 6.0, 5.9, 5.89, 5.32, 5.09, 5.05, 5.1, 5.0, 5.15, 5.0, 5.0, 4.65, 5.29, 5.0, 5.0, 5.0, 5.72, 6.45, 6.59, 6.12, 5.66, 5.02, 4.47, 4.03, 3.72, 3.27], "high": [7.79, 8.17, 8.17, 8.82, 8.26, 8.25, 8.1, 7.58, 7.9, 7.8, 7.8, 7.77, 7.72, 7.64, 7.55, 7.06, 7.69, 7.19, 7.2, 7.5, 7.5, 7.3, 7.99, 7.4, 7.4, 7.98, 8.1, 7.9, 8.0, 7.94, 7.88, 7.88, 7.78, 7.51, 7.1, 7.02, 7.5, 7.4, 7.5, 8.0, 8.5, 7.5, 7.3, 7.21, 7.08, 7.4, 7.0, 6.9, 6.9, 6.85, 6.5, 6.12, 6.73, 6.4, 6.45, 6.9, 6.62, 6.45, 6.28, 6.48, 6.45, 6.45, 6.26, 6.45, 6.25, 6.06, 6.07, 6.0, 6.36, 6.22, 6.33, 6.02, 6.05, 6.0, 6.0, 6.1, 6.0, 5.89, 5.57, 5.09, 5.1, 5.2, 5.1, 5.15, 5.05, 5.0, 4.98, 5.29, 5.0, 5.0, 5.5, 6.05, 6.45, 6.59, 6.12, 5.66, 5.02, 4.47, 4.03, 4.0, 3.27], "low": [7.5, 7.11, 7.45, 8.15, 7.92, 8.1, 7.3, 7.3, 7.12, 7.79, 7.36, 7.77, 7.01, 6.99, 7.55, 7.06, 7.02, 7.0, 7.02, 7.0, 7.05, 7.28, 7.99, 7.34, 7.4, 7.4, 7.5, 7.5, 7.54, 7.51, 7.51, 7.55, 7.5, 7.01, 7.01, 7.01, 7.0, 7.4, 7.3, 7.99, 7.2, 7.2, 7.3, 6.96, 6.98, 7.0, 6.99, 6.75, 6.8, 6.8, 6.12, 6.0, 6.3, 6.3, 6.2, 6.8, 6.2, 6.36, 6.27, 6.47, 6.45, 6.26, 6.26, 6.43, 6.2, 6.05, 6.0, 5.85, 5.89, 5.92, 6.0, 5.84, 5.88, 5.9, 5.9, 5.9, 5.9, 5.32, 4.97, 5.02, 5.05, 5.05, 5.0, 5.15, 4.98, 5.0, 4.65, 5.0, 5.0, 4.76, 5.0, 5.72, 6.0, 6.01, 6.12, 5.51, 4.96, 4.47, 4.03, 3.63, 3.27], "close": [7.79, 8.17, 8.15, 8.82, 8.26, 8.1, 7.3, 7.3, 7.12, 7.8, 7.77, 7.77, 7.01, 7.64, 7.55, 7.06, 7.2, 7.0, 7.2, 7.27, 7.06, 7.3, 7.99, 7.4, 7.4, 7.98, 7.53, 7.89, 8.0, 7.51, 7.88, 7.88, 7.78, 7.01, 7.05, 7.01, 7.45, 7.4, 7.4, 7.99, 7.2, 7.3, 7.3, 7.08, 6.98, 7.4, 6.99, 6.9, 6.9, 6.8, 6.12, 6.12, 6.3, 6.3, 6.39, 6.8, 6.62, 6.45, 6.28, 6.47, 6.45, 6.26, 6.26, 6.43, 6.2, 6.06, 6.0, 5.89, 6.36, 6.22, 6.19, 5.88, 6.0, 5.9, 6.0, 5.9, 5.91, 5.32, 4.97, 5.04, 5.1, 5.05, 5.0, 5.15, 5.05, 5.0, 4.97, 5.0, 5.0, 5.0, 5.5, 6.05, 6.11, 6.06, 6.12, 5.51, 4.96, 4.47, 4.03, 3.63, 3.27], "ma20": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 7.61, 7.58, 7.53, 7.53, 7.46, 7.41, 7.41, 7.42, 7.45, 7.49, 7.48, 7.48, 7.49, 7.53, 7.49, 7.47, 7.47, 7.48, 7.5, 7.51, 7.55, 7.55, 7.55, 7.52, 7.5, 7.48, 7.45, 7.42, 7.38, 7.32, 7.28, 7.2, 7.11, 7.04, 7.0, 6.97, 6.96, 6.91, 6.87, 6.81, 6.73, 6.7, 6.65, 6.59, 6.56, 6.52, 6.46, 6.41, 6.35, 6.33, 6.3, 6.3, 6.29, 6.28, 6.26, 6.24, 6.19, 6.16, 6.1, 6.03, 5.96, 5.89, 5.83, 5.77, 5.71, 5.65, 5.6, 5.54, 5.5, 5.43, 5.37, 5.34, 5.35, 5.35, 5.36, 5.37, 5.35, 5.3, 5.26, 5.21, 5.14, 5.05], "ma60": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 7.3, 7.28, 7.24, 7.21, 7.17, 7.14, 7.1, 7.08, 7.06, 7.05, 7.02, 6.99, 6.96, 6.95, 6.92, 6.89, 6.87, 6.85, 6.82, 6.78, 6.75, 6.71, 6.68, 6.63, 6.59, 6.55, 6.5, 6.46, 6.41, 6.36, 6.32, 6.28, 6.25, 6.22, 6.2, 6.19, 6.16, 6.12, 6.07, 6.02, 5.94, 5.88], "vol_lots": [18.05, 9.01, 10.99, 7.02, 40.26, 9.01, 158.13, 68.02, 21.52, 93.72, 6.02, 1.01, 9.01, 32.03, 1.03, 1.01, 38.21, 6.11, 26.04, 210.02, 24.02, 147.03, 23.02, 3.05, 35.02, 7.05, 27.31, 28.16, 15.03, 13.02, 19.02, 14.04, 36.33, 71.86, 60.11, 65.01, 49.01, 10.01, 47.01, 14.02, 100.02, 34.02, 9.01, 61.01, 33.01, 46.02, 32.02, 28.03, 30.02, 25.02, 146.01, 40.02, 114.24, 61.03, 28.02, 3.04, 40.62, 20.02, 13.03, 32.6, 1.03, 32.03, 8.02, 34.05, 18.03, 6.07, 16.02, 13.05, 12.08, 24.06, 42.05, 25.34, 96.41, 67.15, 10.09, 75.1, 29.14, 178.22, 43.12, 177.1, 60.36, 49.09, 81.13, 5.51, 28.85, 13.09, 13.1, 39.46, 28.06, 56.05, 148.72, 352.78, 103.41, 50.04, 38.41, 75.08, 343.18, 624.58, 1046.2, 405.32, 456.81], "kd_k": [null, null, null, null, null, null, null, null, 33.53, 35.8, 36.61, 37.15, 24.77, 33.71, 39.29, 28.76, 26.86, 18.32, 20.86, 25.87, 20.44, 28.39, 52.26, 48.31, 45.67, 63.45, 58.36, 65.87, 74.08, 58.73, 62.84, 65.58, 61.81, 41.21, 28.7, 19.13, 27.75, 32.69, 36.94, 57.63, 42.86, 35.24, 30.16, 22.71, 15.57, 19.9, 13.92, 12.14, 10.95, 9.52, 6.35, 7.09, 11.87, 15.06, 23.04, 44.99, 52.95, 51.97, 45.02, 47.42, 43.52, 31.87, 24.1, 27.02, 18.01, 12.78, 8.52, 7.8, 33.53, 42.91, 47.5, 33.85, 32.82, 25.73, 27.41, 22.12, 19.23, 12.82, 8.55, 7.76, 9.01, 8.37, 6.46, 9.62, 9.0, 7.09, 16.32, 29.11, 37.64, 43.32, 62.21, 74.81, 76.91, 75.5, 75.59, 64.06, 46.35, 30.9, 20.6, 13.73, 9.15], "kd_d": [null, null, null, null, null, null, null, null, 44.51, 41.61, 39.94, 39.01, 34.27, 34.08, 35.82, 33.46, 31.26, 26.95, 24.92, 25.24, 23.64, 25.22, 34.23, 38.93, 41.18, 48.6, 51.85, 56.53, 62.38, 61.16, 61.72, 63.01, 62.61, 55.48, 46.55, 37.41, 34.19, 33.69, 34.77, 42.39, 42.55, 40.11, 36.8, 32.1, 26.59, 24.36, 20.88, 17.97, 15.63, 13.59, 11.18, 9.81, 10.5, 12.02, 15.69, 25.46, 34.62, 40.4, 41.94, 43.77, 43.68, 39.75, 34.53, 32.03, 27.36, 22.5, 17.84, 14.49, 20.84, 28.2, 34.63, 34.37, 33.85, 31.15, 29.9, 27.31, 24.61, 20.68, 16.64, 13.68, 12.12, 10.87, 9.4, 9.47, 9.32, 8.57, 11.16, 17.14, 23.97, 30.42, 41.02, 52.28, 60.49, 65.49, 68.86, 67.26, 60.29, 50.49, 40.53, 31.6, 24.12], "macd_osc": [0.0, 0.02, 0.04, 0.09, 0.08, 0.05, -0.01, -0.06, -0.09, -0.07, -0.05, -0.03, -0.07, -0.05, -0.04, -0.06, -0.07, -0.07, -0.06, -0.05, -0.05, -0.03, 0.03, 0.03, 0.03, 0.07, 0.06, 0.07, 0.09, 0.06, 0.06, 0.06, 0.05, -0.01, -0.04, -0.06, -0.04, -0.03, -0.02, 0.02, -0.0, -0.01, -0.01, -0.03, -0.04, -0.02, -0.03, -0.04, -0.05, -0.05, -0.09, -0.12, -0.11, -0.1, -0.08, -0.03, -0.01, -0.01, -0.01, -0.0, 0.01, 0.0, 0.0, 0.01, 0.01, -0.0, -0.01, -0.02, 0.01, 0.02, 0.02, 0.01, 0.01, 0.0, 0.01, 0.01, 0.01, -0.03, -0.07, -0.08, -0.08, -0.08, -0.07, -0.05, -0.04, -0.03, -0.02, -0.01, 0.0, 0.01, 0.05, 0.12, 0.15, 0.17, 0.18, 0.13, 0.07, -0.01, -0.08, -0.15, -0.2], "date": ["2025-11-03", "2025-11-04", "2025-11-05", "2025-11-06", "2025-11-10", "2025-11-11", "2025-11-12", "2025-11-13", "2025-11-14", "2025-11-17", "2025-11-18", "2025-11-19", "2025-11-20", "2025-11-21", "2025-11-24", "2025-11-25", "2025-11-26", "2025-11-27", "2025-11-28", "2025-12-01", "2025-12-02", "2025-12-03", "2025-12-04", "2025-12-05", "2025-12-08", "2025-12-09", "2025-12-10", "2025-12-11", "2025-12-15", "2025-12-16", "2025-12-18", "2025-12-19", "2025-12-22", "2025-12-23", "2025-12-24", "2025-12-26", "2025-12-29", "2025-12-30", "2025-12-31", "2026-01-02", "2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09", "2026-01-12", "2026-01-13", "2026-01-14", "2026-01-15", "2026-01-16", "2026-01-19", "2026-01-20", "2026-01-21", "2026-01-22", "2026-01-23", "2026-01-26", "2026-01-27", "2026-01-28", "2026-01-29", "2026-01-30", "2026-02-02", "2026-02-03", "2026-02-04", "2026-02-05", "2026-02-06", "2026-02-09", "2026-02-10", "2026-02-11", "2026-02-23", "2026-02-24", "2026-02-25", "2026-02-26", "2026-03-02", "2026-03-03", "2026-03-04", "2026-03-05", "2026-03-06", "2026-03-09", "2026-03-10", "2026-03-11", "2026-03-12", "2026-03-13", "2026-03-16", "2026-03-17", "2026-03-18", "2026-03-19", "2026-03-20", "2026-03-23", "2026-03-24", "2026-03-25", "2026-03-26", "2026-03-27", "2026-03-30", "2026-03-31", "2026-04-01", "2026-04-02", "2026-04-07", "2026-04-08", "2026-04-09", "2026-04-10", "2026-04-13"]}, "lv": [{"label": "期間最高", "price": 8.82, "date": "2025-11-06", "role": "壓力"}, {"label": "波段高點", "price": 8.5, "date": "2026-01-05", "role": "壓力"}, {"label": "波段高點", "price": 6.9, "date": "2026-01-26", "role": "壓力"}, {"label": "波段高點", "price": 6.59, "date": "2026-03-31", "role": "壓力"}, {"label": "波段低點", "price": 5.84, "date": "2026-02-26", "role": "壓力"}, {"label": "波段低點", "price": 4.97, "date": "2026-03-10", "role": "壓力"}, {"label": "波段低點", "price": 4.65, "date": "2026-03-20", "role": "壓力"}], "n": null};
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const s = D.s, up = css('--up'), dn = css('--down'), fg = css('--fg'), line = css('--line');
+const base = {paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)', font:{color:fg, size:12},
+  margin:{l:10,r:50,t:10,b:30}, showlegend:false, hovermode:'x unified', dragmode:'pan'};
+const ax = {gridcolor:line, zerolinecolor:line};
+const shapes = D.lv.map(l => ({type:'line', xref:'paper', x0:0, x1:1, y0:l.price, y1:l.price, yref:'y',
+  line:{dash:'dot', width:1, color: l.price > s.close[s.close.length-1] ? up : dn}}));
+const ann = D.lv.map(l => ({xref:'paper', x:0, y:l.price, yref:'y', text:l.label+' '+l.price, showarrow:false,
+  xanchor:'left', yanchor:'bottom', font:{size:11, color:css('--muted')}}));
+Plotly.newPlot('k', [
+  {type:'candlestick', x:s.date, open:s.open, high:s.high, low:s.low, close:s.close, name:'K',
+    increasing:{line:{color:up}, fillcolor:up}, decreasing:{line:{color:dn}, fillcolor:dn}},
+  {type:'scatter', x:s.date, y:s.ma20, name:'月線', line:{color:css('--warn'), width:1.5}},
+  {type:'scatter', x:s.date, y:s.ma60, name:'季線', line:{color:'#888', width:1.5}},
+  {type:'bar', x:s.date, y:s.vol_lots, name:'量(張)', yaxis:'y2',
+    marker:{color:s.close.map((c,i) => c >= s.open[i] ? up : dn), opacity:0.45}}
+], {...base, shapes, annotations:ann,
+  xaxis:{...ax, type:'category', rangeslider:{visible:false}, nticks:8},
+  yaxis:{...ax, side:'right', domain:[0.25,1]}, yaxis2:{...ax, side:'right', domain:[0,0.2]}},
+  {responsive:true, displaylogo:false});
+const k = 60, sl = (a) => a.slice(-k);
+Plotly.newPlot('ind', [
+  {type:'scatter', x:sl(s.date), y:sl(s.kd_k), name:'K', line:{color:up}},
+  {type:'scatter', x:sl(s.date), y:sl(s.kd_d), name:'D', line:{color:'#888'}},
+  {type:'bar', x:sl(s.date), y:sl(s.macd_osc), name:'MACD柱', yaxis:'y2', marker:{color:sl(s.macd_osc).map(v => v >= 0 ? up : dn)}}
+], {...base, xaxis:{...ax, type:'category', nticks:6},
+  yaxis:{...ax, side:'right', domain:[0.45,1], range:[0,100]}, yaxis2:{...ax, side:'right', domain:[0,0.38]}},
+  {responsive:true, displaylogo:false});
+</script><p class="muted" style="margin-top:40px">本頁由程式自動產生，只是技術面框架整理，不構成投資建議，也不保證獲利；要不要買賣由你自己判斷並承擔風險。資料來源：臺灣證券交易所、證券櫃檯買賣中心公開資料。</p></main></body></html>
