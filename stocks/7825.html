@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>和亞智慧（7825）技術分析</title><style>
+:root{--fg:#1f2328;--muted:#656d76;--bg:#fff;--panel:#f6f8fa;--line:#d0d7de;--up:#cf222e;--down:#1a7f37;--warn:#bf8700}
+@media (prefers-color-scheme:dark){:root{--fg:#e6edf3;--muted:#8d96a0;--bg:#0d1117;--panel:#161b22;--line:#30363d;--up:#f85149;--down:#3fb950;--warn:#d29922}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:32px 0 6px}
+.muted{color:var(--muted);font-size:13px}.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--warn)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card .k{font-size:13px;color:var(--muted)}.card .v{font-size:24px;font-variant-numeric:tabular-nums}
+.verdict{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:12px 16px;margin-top:16px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600}td.n{text-align:right}
+.wrap{overflow-x:auto}a{color:inherit}.chart{width:100%;height:520px}.chart.s{height:320px}
+.pass{color:var(--down)}.fail{color:var(--up)}
+.plan{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:16px;background:var(--panel)}
+.badge{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;font-size:17px;color:#fff}
+.badge.ok{background:var(--down)}.badge.warn{background:var(--warn)}.badge.bad{background:var(--up)}
+.plan table td:first-child{white-space:nowrap;color:var(--muted);width:9em}.plan table td{border-bottom:1px dashed var(--line)}
+
+.search{position:relative;margin:14px 0 4px;max-width:520px}
+.search input{width:100%;font:inherit;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+.search ul{position:absolute;z-index:5;left:0;right:0;margin:4px 0 0;padding:4px 0;list-style:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12);max-height:360px;overflow:auto}
+.search li a{display:block;padding:8px 14px;text-decoration:none}
+.search li a:hover,.search li a.on{background:var(--panel)}
+.search li .m{color:var(--muted);font-size:13px;margin-left:6px}
+</style><script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script></head><body><main>
+<p class="muted"><a href="../index.html">← 回總覽</a></p>
+<div class="search" role="search">
+<input id="q" type="search" placeholder="輸入股票代號或名稱，例如 2330、力成" autocomplete="off" aria-label="搜尋股票">
+<ul id="qr" hidden></ul></div>
+<script>
+(function(){
+  const P = '../', box = document.getElementById('q'), ul = document.getElementById('qr');
+  let list = [], sel = 0, hits = [];
+  fetch(P + 'stocks-list.json').then(r => r.json()).then(d => { list = d; }).catch(() => {});
+  const go = (h) => { location.href = P + 'stocks/' + h[0] + '.html'; };
+  function draw() {
+    const q = box.value.trim().toLowerCase();
+    if (!q) { ul.hidden = true; return; }
+    hits = list.filter(s => s[0].startsWith(q) || s[1].toLowerCase().includes(q))
+               .sort((a, b) => (b[0].startsWith(q) - a[0].startsWith(q)) || (b[1].toLowerCase().startsWith(q) - a[1].toLowerCase().startsWith(q)) || a[0].localeCompare(b[0])).slice(0, 12);
+    ul.replaceChildren(...(hits.length ? hits.map((h, i) => {
+      const li = document.createElement('li'), a = document.createElement('a');
+      a.href = P + 'stocks/' + h[0] + '.html'; if (i === sel) a.className = 'on';
+      a.textContent = h[1] + '（' + h[0] + '）';
+      const m = document.createElement('span'); m.className = 'm'; m.textContent = h[2]; a.appendChild(m);
+      li.appendChild(a); return li; }) : [Object.assign(document.createElement('li'), {textContent: '　找不到（只有資料滿 70 個交易日的股票才有分析頁）'})]));
+    ul.hidden = false;
+  }
+  box.addEventListener('input', () => { sel = 0; draw(); });
+  box.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); draw(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); draw(); e.preventDefault(); }
+    else if (e.key === 'Enter' && hits[sel]) go(hits[sel]);
+    else if (e.key === 'Escape') ul.hidden = true;
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.search')) ul.hidden = true; });
+})();
+</script>
+<h1>和亞智慧（7825）</h1>
+<p class="muted">資料截至 2026-12-24 · 技術面型態學分析</p>
+<div class="plan"><div><span class="badge bad">觀望，不建議追</span></div><p style="margin:10px 0 6px">大趨勢仍是頭頭低、底底低，現在的上漲比較像反彈，還不是轉多。</p><table><tr><td>買進區間</td><td>暫不設定。要等帶量站上 39.15 元（波段高點）、月線翻揚後再重新評估</td></tr><tr><td>資金比例</td><td>0%，先不要買</td></tr><tr><td>停損（賣出離場）</td><td>已持有者：收盤跌破 36.4 元（波段低點）就出場</td></tr><tr><td>目標價（獲利了結）</td><td>39.15 元（波段高點）；52.69 元（季線）</td></tr><tr><td>已經持有的人</td><td>趁反彈到 39.15 元附近減碼；收盤跌破 36.4 元就全部出場。</td></tr><tr><td>產業與美股</td><td>美股同業分歧。</td></tr></table><p style="margin:10px 0 0"><b>接下來觀察</b></p><ul style="margin:4px 0"><li>能不能站上季線 52.69 元</li><li>週線能不能翻多（週收盤站上上揚的 10 週線）</li></ul><p class="muted" style="margin:6px 0 0">以上依型態學規則自動推算，不是預測，也不構成投資建議。</p></div>
+<h2>技術面判讀</h2>
+<div class="verdict"><b>空頭中的反彈</b>：頭頭低（88.9→39.15）、底底低（36.4→31.25）
+<ul><li>趨勢仍是頭頭低、底底低，季線還在上方；這裡比較像反彈，不是確認買點。</li><li>偏多：拉回不破 37.9（月線） 元、再出現紅 K 站回 5 日線才考慮短線，部位要小。</li><li>偏空：反彈到前高或季線受壓、黑 K 跌破 5 日線，就是林穎說的「彈後空下跌」。</li><li>ADX 39：趨勢明確，順勢操作的訊號可信度較高。</li></ul></div>
+<div class="cards"><div class="card"><div class="k">收盤</div><div class="v">38.4</div><div class="muted">較前一日 <span class="down">-1.54%</span></div></div><div class="card"><div class="k">距期間最高</div><div class="v">-67.9%</div><div class="muted">最高 119.5（2026-09-10）</div></div><div class="card"><div class="k">月線／季線</div><div class="v">37.86 / 52.69</div><div class="muted">月線 5 日變化 <span class="up">+0.3</span></div></div><div class="card"><div class="k">KD</div><div class="v">59.2 / 56.8</div><div class="muted">RSI6 50.7</div></div><div class="card"><div class="k">成交量（張）</div><div class="v">163</div><div class="muted">前 5 日均量的 1.39 倍</div></div><div class="card"><div class="k">相對強弱 RS</div><div class="v">—</div><div class="muted">ADX 39</div></div><div class="card"><div class="k">檢查表</div><div class="v">5 / 13</div><div class="muted">符合的條件數</div></div></div>
+<h2>日 K（近一年，還原權值）</h2><p class="muted">紅 K 漲、綠 K 跌；橘線月線、灰線季線；虛線為關鍵價位。過去的價格已依除權息、減資調整，所以會比當時的實際成交價低一些。</p>
+<div id="k" class="chart"></div>
+<h2>美股同業</h2><p>美股同業近期分歧（0 檔多頭、0 檔空頭）；不過連動程度都不高，美股對這檔的短線影響有限。</p><div class="wrap"><table><tr><th>美股</th><th>收盤（美元）</th><th>前一交易日</th><th>20 日</th><th>趨勢</th><th>跟這檔的連動</th></tr><tr><td>標普500指數（^GSPC）</td><td class="n">7,430.93</td><td class="n"><span class="up">+0.71%</span></td><td class="n"><span class="up">+3.5%</span></td><td class="">整理</td><td>低度連動（0.16）</td></tr><tr><td>那斯達克指數（^IXIC）</td><td class="n">25,187.15</td><td class="n"><span class="up">+0.63%</span></td><td class="n"><span class="up">+6.8%</span></td><td class="">整理</td><td>低度連動（0.13）</td></tr></table></div><p class="muted">連動＝近 120 個交易日，美股前一晚漲跌和這檔隔天漲跌的相關係數（0～1 越高越同步）。對照表可以在 repo 的 us_peers.csv 修改。</p>
+<h2>N 字底</h2><p>近 40 個交易日沒有成立的 N 字底。</p>
+<h2>支撐與壓力</h2><div class="wrap"><table><tr><th>價位</th><th>價格</th><th>日期</th><th>角色</th></tr><tr><td>期間最高</td><td class="n">119.5</td><td>2026-09-10</td><td class="up">壓力</td></tr><tr><td>波段高點</td><td class="n">88.9</td><td>2026-10-02</td><td class="up">壓力</td></tr><tr><td>波段低點</td><td class="n">66</td><td>2026-10-15</td><td class="up">壓力</td></tr><tr><td>季線</td><td class="n">52.69</td><td>2026-12-24</td><td class="up">壓力</td></tr><tr><td>波段高點</td><td class="n">39.15</td><td>2026-12-10</td><td class="up">壓力</td></tr><tr><td>月線</td><td class="n">37.86</td><td>2026-12-24</td><td class="down">支撐</td></tr><tr><td>波段低點</td><td class="n">36.4</td><td>2026-11-23</td><td class="down">支撐</td></tr><tr><td>波段低點</td><td class="n">31.25</td><td>2026-12-16</td><td class="down">支撐</td></tr></table></div>
+<h2>型態學檢查表</h2><div class="wrap"><table><tr><th>條件</th><th>數字</th><th>結果</th></tr><tr><td>收盤站上月線</td><td>收盤 38.4／月線 37.86</td><td class="pass">符合</td></tr><tr><td>月線上揚</td><td>月線 5 日變化 0.3</td><td class="pass">符合</td></tr><tr><td>站上季線</td><td>收盤 38.4／季線 52.69</td><td class="fail">不符合</td></tr><tr><td>季線上揚</td><td>季線 5 日變化 -3.1</td><td class="fail">不符合</td></tr><tr><td>四線多排（5&gt;10&gt;20&gt;60）</td><td>均線排列：交叉混雜</td><td class="fail">不符合</td></tr><tr><td>波段頭頭高、底底高</td><td>頭頭低（88.9→39.15）、底底低（36.4→31.25）</td><td class="fail">不符合</td></tr><tr><td>短線 N 字底（底底高）</td><td>近期沒有 N 字底</td><td class="fail">不符合</td></tr><tr><td>KD 黃金交叉（K&gt;D）</td><td>K 59.2／D 56.8</td><td class="pass">符合</td></tr><tr><td>MACD 柱狀體為正</td><td>柱狀體 1.32</td><td class="pass">符合</td></tr><tr><td>帶量（≥ 前 5 日均量 1.5 倍）</td><td>量比 1.39 倍</td><td class="fail">不符合</td></tr><tr><td>相對強弱 RS ≥ 80（贏過八成股票）</td><td>RS：資料不足（需 126 個交易日）</td><td class="fail">不符合</td></tr><tr><td>ADX ≥ 25 且多方主導（+DI &gt; −DI）</td><td>ADX 39.0、+DI 27.8、−DI 25.8</td><td class="pass">符合</td></tr><tr><td>週線多頭（週收盤在 10 週線上、10 週線上揚）</td><td>上週收 38.5／10 週線 48.47</td><td class="fail">不符合</td></tr></table></div>
+<h2>KD 與 MACD（近 60 日）</h2><div id="ind" class="chart s"></div>
+<h2>近 10 日三大法人</h2><div class="wrap"><table><tr><th>日期</th><th>外資</th><th>投信</th><th>自營商</th><th>合計</th></tr><tr><td>2026-12-24</td><td class="n"><span class="down">-27</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="down">-27</span></td></tr><tr><td>2026-12-23</td><td class="n"><span class="down">-40</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="down">-40</span></td></tr><tr><td>2026-12-22</td><td class="n"><span class="down">-119</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="down">-119</span></td></tr><tr><td>2026-12-18</td><td class="n"><span class="up">+37</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="up">+37</span></td></tr><tr><td>2026-12-17</td><td class="n"><span class="up">+37</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="up">+37</span></td></tr><tr><td>2026-12-16</td><td class="n"><span class="up">+19</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="up">+19</span></td></tr><tr><td>2026-12-15</td><td class="n"><span class="up">+26</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="up">+26</span></td></tr><tr><td>2026-12-14</td><td class="n"><span class="down">-18</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="down">-18</span></td></tr><tr><td>2026-12-11</td><td class="n"><span class="">0</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="">0</span></td></tr><tr><td>2026-12-10</td><td class="n"><span class="up">+24</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="">0</span></td><td class="n"><span class="up">+24</span></td></tr></table></div><p class="muted">單位：張（正數買超、負數賣超）</p>
+<script>
+const D = {"s": {"open": [91.0, 101.0, 102.5, 88.2, 78.7, 88.6, 82.0, 79.0, 77.4, 75.3, 75.5, 84.5, 82.6, 84.6, 86.9, 83.6, 80.6, 78.1, 76.2, 75.2, 75.5, 70.9, 69.5, 67.0, 68.3, 68.8, 66.7, 67.0, 66.7, 65.9, 62.2, 60.8, 59.2, 56.5, 55.7, 53.0, 46.3, 49.9, 47.2, 47.8, 49.05, 49.2, 48.95, 42.3, 44.6, 41.55, 37.15, 36.4, 42.8, 37.6, 38.0, 39.35, 40.45, 40.2, 39.25, 38.5, 37.5, 37.25, 38.0, 38.0, 38.8, 37.9, 35.4, 34.0, 34.05, 33.45, 35.0, 42.2, 45.5, 38.9, 40.0], "high": [119.5, 117.5, 102.5, 88.9, 88.4, 90.0, 84.8, 79.0, 77.5, 76.8, 82.2, 87.9, 86.5, 88.0, 88.9, 83.6, 80.9, 79.0, 77.8, 76.6, 75.5, 71.8, 69.5, 70.1, 69.9, 68.9, 67.7, 68.0, 67.6, 66.0, 62.7, 60.8, 60.0, 58.4, 55.7, 53.8, 50.0, 51.3, 47.6, 50.1, 49.45, 49.7, 48.95, 44.8, 44.6, 41.55, 40.05, 39.05, 42.8, 38.5, 39.4, 40.65, 41.25, 40.75, 40.0, 39.0, 38.65, 38.4, 38.0, 38.6, 39.15, 37.9, 35.4, 34.2, 34.05, 35.0, 38.5, 42.35, 45.5, 41.0, 40.2], "low": [91.0, 98.2, 90.0, 80.6, 78.1, 83.2, 78.7, 76.0, 74.9, 74.8, 75.5, 83.5, 81.4, 83.5, 84.0, 80.5, 78.6, 78.0, 75.0, 74.7, 70.4, 70.5, 66.0, 66.8, 67.1, 66.0, 66.5, 66.0, 65.9, 64.7, 60.5, 57.6, 56.0, 55.1, 52.9, 50.1, 46.15, 48.4, 44.7, 47.75, 48.0, 48.05, 45.05, 42.2, 41.65, 40.0, 37.05, 36.4, 40.55, 36.55, 37.0, 38.65, 39.1, 39.15, 38.65, 37.2, 37.2, 36.75, 36.85, 37.1, 37.8, 35.45, 32.45, 32.0, 31.25, 33.45, 35.0, 42.2, 39.5, 38.5, 38.0], "close": [109.5, 107.5, 92.4, 81.0, 88.0, 83.9, 79.7, 76.1, 75.5, 74.8, 82.2, 83.6, 84.4, 85.6, 84.9, 80.6, 78.6, 78.1, 75.4, 74.7, 70.8, 70.6, 66.8, 69.4, 68.5, 66.4, 66.6, 66.7, 65.9, 64.8, 60.8, 59.2, 60.0, 55.6, 54.5, 51.1, 49.9, 48.4, 47.2, 49.45, 49.3, 48.95, 45.05, 44.6, 43.3, 40.25, 37.7, 39.0, 40.6, 37.5, 39.35, 40.4, 39.8, 39.35, 38.7, 38.8, 38.5, 38.35, 37.25, 38.6, 37.9, 35.45, 32.45, 34.05, 32.65, 35.0, 38.5, 42.35, 41.65, 39.0, 38.4], "ma20": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 83.83, 81.89, 80.05, 78.77, 78.18, 77.21, 76.34, 75.68, 75.21, 74.73, 74.23, 73.16, 71.94, 70.72, 69.22, 67.7, 66.22, 64.79, 63.3, 61.9, 60.63, 59.56, 58.48, 57.39, 56.15, 54.89, 53.58, 52.14, 50.75, 49.48, 48.12, 47.05, 46.11, 45.1, 44.28, 43.49, 42.88, 42.31, 41.81, 41.31, 40.77, 40.2, 39.52, 38.89, 38.37, 37.83, 37.57, 37.61, 37.78, 37.83, 37.91, 37.86], "ma60": [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 61.74, 60.55, 59.35, 58.35, 57.57, 56.64, 55.83, 55.14, 54.58, 54.02, 53.42, 52.69], "vol_lots": [2678.21, 1720.39, 1214.72, 1148.25, 708.39, 536.12, 630.66, 456.18, 365.49, 193.15, 578.88, 552.59, 374.65, 443.63, 514.77, 456.77, 196.49, 129.02, 240.38, 133.26, 169.23, 109.81, 205.88, 98.27, 135.53, 133.61, 90.05, 118.99, 91.4, 105.5, 102.3, 111.45, 49.71, 124.9, 89.41, 90.79, 88.11, 116.31, 153.43, 84.69, 54.26, 53.07, 61.49, 109.47, 82.4, 97.19, 117.88, 44.17, 103.27, 62.73, 50.18, 39.84, 54.02, 82.27, 36.86, 51.86, 60.76, 101.82, 34.36, 45.01, 39.68, 68.58, 52.87, 69.79, 50.59, 57.03, 96.0, 71.59, 271.42, 92.11, 163.01], "kd_k": [null, null, null, null, null, null, null, null, 33.78, 22.52, 23.92, 35.24, 44.55, 53.38, 59.47, 53.36, 44.55, 37.5, 25.96, 17.31, 12.26, 8.53, 6.85, 11.01, 12.93, 9.65, 8.13, 7.62, 5.08, 3.86, 3.61, 6.67, 14.04, 10.57, 10.58, 8.91, 11.77, 11.63, 12.38, 18.09, 22.08, 25.06, 17.77, 18.74, 18.19, 12.87, 10.24, 13.15, 19.29, 15.62, 18.25, 28.04, 32.51, 37.04, 36.67, 36.95, 35.03, 36.12, 27.78, 32.23, 30.0, 20.0, 13.33, 18.45, 18.21, 27.96, 49.23, 66.15, 68.43, 63.75, 59.22], "kd_d": [null, null, null, null, null, null, null, null, 44.59, 37.24, 32.8, 33.61, 37.26, 42.63, 48.24, 49.95, 48.15, 44.6, 38.39, 31.36, 24.99, 19.51, 15.29, 13.86, 13.55, 12.25, 10.88, 9.79, 8.22, 6.76, 5.71, 6.03, 8.7, 9.33, 9.74, 9.47, 10.23, 10.7, 11.26, 13.53, 16.38, 19.28, 18.77, 18.76, 18.57, 16.67, 14.53, 14.07, 15.81, 15.75, 16.58, 20.4, 24.44, 28.64, 31.32, 33.19, 33.81, 34.58, 32.31, 32.28, 31.52, 27.68, 22.9, 21.42, 20.35, 22.88, 31.67, 43.16, 51.58, 55.64, 56.83], "macd_osc": [0.0, -0.13, -1.16, -2.48, -2.72, -2.97, -3.22, -3.41, -3.35, -3.14, -2.32, -1.53, -0.85, -0.24, 0.17, 0.21, 0.16, 0.15, 0.02, -0.04, -0.27, -0.35, -0.56, -0.43, -0.32, -0.3, -0.2, -0.05, 0.06, 0.13, -0.03, -0.16, -0.12, -0.3, -0.4, -0.59, -0.68, -0.73, -0.72, -0.46, -0.21, 0.01, -0.02, 0.01, 0.02, -0.09, -0.25, -0.17, 0.07, 0.09, 0.3, 0.56, 0.73, 0.84, 0.89, 0.96, 1.0, 1.03, 0.98, 1.05, 1.05, 0.9, 0.61, 0.56, 0.46, 0.57, 0.88, 1.32, 1.53, 1.45, 1.32], "date": ["2026-09-10", "2026-09-11", "2026-09-14", "2026-09-15", "2026-09-16", "2026-09-17", "2026-09-18", "2026-09-21", "2026-09-22", "2026-09-23", "2026-09-24", "2026-09-29", "2026-09-30", "2026-10-01", "2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07", "2026-10-08", "2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16", "2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"]}, "lv": [{"label": "期間最高", "price": 119.5, "date": "2026-09-10", "role": "壓力"}, {"label": "波段高點", "price": 88.9, "date": "2026-10-02", "role": "壓力"}, {"label": "波段低點", "price": 66.0, "date": "2026-10-15", "role": "壓力"}, {"label": "波段高點", "price": 39.15, "date": "2026-12-10", "role": "壓力"}, {"label": "波段低點", "price": 36.4, "date": "2026-11-23", "role": "支撐"}, {"label": "波段低點", "price": 31.25, "date": "2026-12-16", "role": "支撐"}], "n": null};
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const s = D.s, up = css('--up'), dn = css('--down'), fg = css('--fg'), line = css('--line');
+const base = {paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)', font:{color:fg, size:12},
+  margin:{l:10,r:50,t:10,b:30}, showlegend:false, hovermode:'x unified', dragmode:'pan'};
+const ax = {gridcolor:line, zerolinecolor:line};
+const shapes = D.lv.map(l => ({type:'line', xref:'paper', x0:0, x1:1, y0:l.price, y1:l.price, yref:'y',
+  line:{dash:'dot', width:1, color: l.price > s.close[s.close.length-1] ? up : dn}}));
+const ann = D.lv.map(l => ({xref:'paper', x:0, y:l.price, yref:'y', text:l.label+' '+l.price, showarrow:false,
+  xanchor:'left', yanchor:'bottom', font:{size:11, color:css('--muted')}}));
+Plotly.newPlot('k', [
+  {type:'candlestick', x:s.date, open:s.open, high:s.high, low:s.low, close:s.close, name:'K',
+    increasing:{line:{color:up}, fillcolor:up}, decreasing:{line:{color:dn}, fillcolor:dn}},
+  {type:'scatter', x:s.date, y:s.ma20, name:'月線', line:{color:css('--warn'), width:1.5}},
+  {type:'scatter', x:s.date, y:s.ma60, name:'季線', line:{color:'#888', width:1.5}},
+  {type:'bar', x:s.date, y:s.vol_lots, name:'量(張)', yaxis:'y2',
+    marker:{color:s.close.map((c,i) => c >= s.open[i] ? up : dn), opacity:0.45}}
+], {...base, shapes, annotations:ann,
+  xaxis:{...ax, type:'category', rangeslider:{visible:false}, nticks:8},
+  yaxis:{...ax, side:'right', domain:[0.25,1]}, yaxis2:{...ax, side:'right', domain:[0,0.2]}},
+  {responsive:true, displaylogo:false});
+const k = 60, sl = (a) => a.slice(-k);
+Plotly.newPlot('ind', [
+  {type:'scatter', x:sl(s.date), y:sl(s.kd_k), name:'K', line:{color:up}},
+  {type:'scatter', x:sl(s.date), y:sl(s.kd_d), name:'D', line:{color:'#888'}},
+  {type:'bar', x:sl(s.date), y:sl(s.macd_osc), name:'MACD柱', yaxis:'y2', marker:{color:sl(s.macd_osc).map(v => v >= 0 ? up : dn)}}
+], {...base, xaxis:{...ax, type:'category', nticks:6},
+  yaxis:{...ax, side:'right', domain:[0.45,1], range:[0,100]}, yaxis2:{...ax, side:'right', domain:[0,0.38]}},
+  {responsive:true, displaylogo:false});
+</script><p class="muted" style="margin-top:40px">本頁由程式自動產生，只是技術面框架整理，不構成投資建議，也不保證獲利；要不要買賣由你自己判斷並承擔風險。資料來源：臺灣證券交易所、證券櫃檯買賣中心公開資料。</p></main></body></html>
